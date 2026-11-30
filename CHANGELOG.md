@@ -1,5 +1,11 @@
 # Changelog
 
+11/30/2026 (0.1.6):
+
+- The song preview's Listen and Repeat plan matches YargAccess 0.1.5 again at time signature changes.
+- The DLC notes and details boxes are big enough to read whole lines, instead of one word per line.
+- The Documents tab has the YargAccess 0.1.5 changelog.
+
 11/27/2026 (0.1.5):
 
 - The Documents tab has the YargAccess 0.1.4 read me and changelog: tutorial practice lists the computer keyboard and asks which device to use when more than one fits.

@@ -42,7 +42,9 @@ func notesDialog(owner walk.Form, title, intro, notes, okLabel string) bool {
 	dlg.SetDefaultButton(ok)
 	dlg.SetCancelButton(later)
 	enterActivates(dlg, dlg.DefaultButton)
-	dlg.SetSize(walk.Size{Width: 640, Height: 480})
+	// walk sizes a dialog with a layout to its minimum when it opens and ignores SetSize, which left
+	// the text box a few words wide.
+	dlg.SetMinMaxSize(walk.Size{Width: 640, Height: 480}, walk.Size{})
 	dlg.Starting().Attach(func() {
 		box.SetFocus()
 		box.SetTextSelection(0, 0)
@@ -80,7 +82,8 @@ func detailsDialog(owner walk.Form, title, text string) {
 	dlg.SetCancelButton(closeBtn)
 	dlg.SetDefaultButton(closeBtn)
 	enterActivates(dlg, dlg.DefaultButton)
-	dlg.SetSize(walk.Size{Width: 600, Height: 500})
+	// See notesDialog: without a minimum size the box was one word wide.
+	dlg.SetMinMaxSize(walk.Size{Width: 600, Height: 500}, walk.Size{})
 	dlg.Starting().Attach(func() { box.SetFocus() })
 	dlg.Run()
 }

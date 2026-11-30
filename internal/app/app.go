@@ -3,7 +3,7 @@ package app
 
 // YARG Access launcher: installs YARG, the accessibility mod and music for screen-reader users.
 const (
-	Version   = "0.1.5"
+	Version   = "0.1.6"
 	Name      = "YARG Access"
 	UserAgent = "YARG-Access-Launcher/" + Version
 )

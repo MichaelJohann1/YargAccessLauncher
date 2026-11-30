@@ -1,5 +1,14 @@
 # Changelog
 
+11/30/2026 (0.1.5):
+
+- Listen and Repeat at time signature changes works as it did in 0.1.1 again: the 0.1.2 change that matched each listen bar to the bar you answer is undone.
+- New on the YargAccess tab: Announce Time Signatures says a change before it comes, for example "7 4 time next bar", or "in 2 bars" when one bar is too short to say it in time. It is on at first, and silent when Speech During Songs is Off.
+- Beat Ticks is now a woodblock, higher and louder on the first beat of each bar, so it no longer sounds like the hit sounds.
+- PlayStation controllers (PS3, PS4 and PS5) hear their own button names: Cross, Circle, Square, Triangle, L1, R1, L2, R2, Create or Share, and Options.
+- Start on a controller pauses a song again when its profile also has the keyboard or another device.
+- The Vocals tutorial calls the percussion cue a hard double knock, so it is not mixed up with the Beat Ticks woodblock. The Settings tutorial and Sound Glossary cover the new options.
+
 11/27/2026 (0.1.4):
 
 - Tutorial practice and Practice The Buttons list the computer keyboard as a device. When more than one device could be played on, such as the keyboard and a controller, they ask which one to use instead of picking the controller. The device you pressed last is first in the list.
