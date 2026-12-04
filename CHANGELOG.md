@@ -1,5 +1,9 @@
 # Changelog
 
+12/3/2026 (0.1.7):
+
+- The Documents tab has the YargAccess 0.1.6 changelog: Listen and Repeat with other players cuts only player one's part.
+
 11/30/2026 (0.1.6):
 
 - The song preview's Listen and Repeat plan matches YargAccess 0.1.5 again at time signature changes.

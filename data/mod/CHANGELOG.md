@@ -1,5 +1,9 @@
 # Changelog
 
+12/3/2026 (0.1.6):
+
+- Listen and Repeat with other players cuts only player one's part. Friends and bots play the whole chart. Before, every player's part was cut.
+
 11/30/2026 (0.1.5):
 
 - Listen and Repeat at time signature changes works as it did in 0.1.1 again: the 0.1.2 change that matched each listen bar to the bar you answer is undone.
