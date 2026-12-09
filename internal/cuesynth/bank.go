@@ -87,11 +87,19 @@ func NewBank(tonic int, minor bool, riserSeconds float64, drums bool) *Bank {
 	b.Riser = snd(Glide(top/4, top, riserSeconds, "rise", 0.3))
 	b.SPNote = snd(Sequence([]float64{top * 2, top * 3}, 0.03, 0.10, 0, 0.22))
 	b.SPStart = snd(Sequence([]float64{top, top * 1.5, top * 2, top * 3}, 0.045, 0.14, 0.3, 0.35))
-	b.Beat = snd(Noise(650, 0.05, 0.0005, 0.012, 0.3, 63))
-	b.Measure = snd(Overlay(Noise(650, 0.06, 0.0005, 0.015, 0.45, 64), Noise(1300, 0.03, 0.0005, 0.008, 0.2, 65), 0))
+	// The game's woodblock metronome (CueBank.Woodblock): the first beat of a bar is the higher, louder block.
+	b.Beat = snd(woodblock(700, 0.55, 63))
+	b.Measure = snd(woodblock(1050, 0.8, 64))
 	b.Listen = snd(NoiseSlide(2400, 500, 0.4, 0.4, 0.05, 0.06, 0.35, 171))
 	b.YourTurn = snd(NoiseRise(500, 3200, 0.4, 0.35, 172))
 	return b
+}
+
+// woodblock is CueBank.Woodblock: the block's main mode, a weaker inharmonic one 2.7 times up, both
+// dying in under 25 ms, and a burst of noise for the strike.
+func woodblock(f, peak float64, seed int64) []float64 {
+	body := Overlay(Tone(f, 0.08, 0.0002, 0.018, 0, 0.8), Tone(f*2.7, 0.05, 0.0002, 0.008, 0, 0.35), 0)
+	return Level(Overlay(body, Noise(f*2.2, 0.012, 0.0001, 0.003, 0.5, seed), 0), peak)
 }
 
 // buildDrums is CueBank.BuildDrums: pads on the pentatonic steps above the root, cymbals the same

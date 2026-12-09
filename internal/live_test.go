@@ -90,7 +90,7 @@ func TestLivePreview(t *testing.T) {
 		t.Skip("no local charts")
 	}
 	for _, part := range []string{"guitar", "drums"} {
-		p, err := preview.Prepare(files[0], part, "expert", cfg.ResolvedGameDir(), 0, true)
+		p, err := preview.Prepare(files[0], part, "expert", cfg.ResolvedGameDir(), 0, true, preview.Options{Key: -1})
 		if err != nil {
 			t.Logf("%s: %v", part, err)
 			continue

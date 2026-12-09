@@ -1,5 +1,13 @@
 # Changelog
 
+12/9/2026 (0.1.7):
+
+- New on the difficulty screen: Accessibility Modifiers, under Modifiers. Enter opens it. Call Length sets how many bars each Listen and Repeat pattern lasts in that song, and Tone Key sets the key its note sounds play in. Both are kept for the song.
+- The note sounds follow a song's key changes. With Play What You Hear the new key starts with the first note after the change. With Listen and Repeat a pattern you hear before the change stays in the old key, and the new key starts at the change.
+- A key you choose with Tone Key replaces the song's first key, and later keys move by the same step.
+- The Difficulties tutorial has a new page, Accessibility Modifiers, and the Getting Started and Settings tutorials point to it.
+- The menu music keys are on the computer keyboard only: F5 names the song, F6 pauses or plays it, F7 goes back and F8 skips. The controller's stick clicks and the guitar's Select with Red or Orange no longer control the music.
+
 12/3/2026 (0.1.6):
 
 - Listen and Repeat with other players cuts only player one's part. Friends and bots play the whole chart. Before, every player's part was cut.

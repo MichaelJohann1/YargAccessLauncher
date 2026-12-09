@@ -106,9 +106,49 @@ func seconds(text string) (float64, bool) {
 	return float64(int64(f)) / 1000, true
 }
 
+// Options are the preview's own choices, like the mod's Accessibility Modifiers for one song.
+type Options struct {
+	// Key is the key of the note sounds as tonic*2 + (1 for minor), or -1 to follow the song.
+	Key int
+	// CallLength is the Listen and Repeat pattern length in bars (1, 2 or 4), or 0 for the game's
+	// Call Length setting.
+	CallLength int
+}
+
+// KeyNames are the keys in the order of Options.Key: C major, C minor, C sharp major and so on.
+var KeyNames = func() []string {
+	var out []string
+	for _, n := range []string{"C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"} {
+		out = append(out, n+" major", n+" minor")
+	}
+	return out
+}()
+
+// songKeys is the keys the note sounds play in, as the mod's SongKey: the song's own (A minor when it
+// has none), or the chosen key in place of the first with later keys moved by the same step.
+func songKeys(chart *chartfile.Chart, chosen int) []chartfile.KeySegment {
+	found := chart.KeySegments
+	if chosen < 0 || chosen > 23 {
+		if len(found) == 0 {
+			return []chartfile.KeySegment{{Start: 0, Tonic: 9, Minor: true}}
+		}
+		return found
+	}
+	tonic, minor := chosen/2, chosen%2 == 1
+	keys := []chartfile.KeySegment{{Start: 0, Tonic: tonic, Minor: minor}}
+	for i := 1; i < len(found); i++ {
+		keys = append(keys, chartfile.KeySegment{
+			Start: found[i].Start,
+			Tonic: ((found[i].Tonic+tonic-found[0].Tonic)%12 + 12) % 12,
+			Minor: found[i].Minor != (minor != found[0].Minor),
+		})
+	}
+	return keys
+}
+
 // Prepare loads a chart and makes its preview. listenRepeat picks the Play Style: true for Listen and
-// Repeat (in calls of the game's Call Length), false for Play What You Hear.
-func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenRepeat bool) (*Prepared, error) {
+// Repeat (in calls of the game's Call Length, or opt.CallLength), false for Play What You Hear.
+func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenRepeat bool, opt Options) (*Prepared, error) {
 	pkg, err := sng.Open(path)
 	if err != nil {
 		return nil, err
@@ -163,6 +203,9 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 		return nil, &chartfile.ChartError{Msg: fmt.Sprintf("The chart has no %s notes for this part.", difficulty)}
 	}
 	settings := cuesynth.ReadSettings(gameDir)
+	if opt.CallLength == 1 || opt.CallLength == 2 || opt.CallLength == 4 {
+		settings.CallLength = opt.CallLength
+	}
 
 	start := float64(previewStartMs) / 1000
 	ok := previewStartMs > 0
@@ -174,41 +217,68 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 		start = math.Max(0, first-1.5)
 	}
 
-	// The song key's pentatonic scale, A minor when no key can be found (as the mod).
-	tonic, minor := 9, true
-	if chart.Key != nil {
-		tonic, minor = chart.Key.Tonic, chart.Key.Minor
-	}
+	// The song key's pentatonic scale, A minor when no key can be found (as the mod), one bank of
+	// sounds per key when the song changes key.
+	keys := songKeys(chart, opt.Key)
 	ahead := settings.LookAhead
 	if drums {
 		ahead = settings.DrumLookAhead
 	}
-	bank := cuesynth.NewBank(tonic, minor, ahead, drums)
+	banks := make([]*cuesynth.Bank, len(keys))
+	for i, k := range keys {
+		banks[i] = cuesynth.NewBank(k.Tonic, k.Minor, ahead, drums)
+	}
+	bank := banks[0]
 	end := lastEnd + 2.0
 	if drums {
 		end = last + 2.0
 	}
 	var calls *cuesynth.Calls
-	var plays []*cuesynth.Play
-	switch {
-	case drums:
-		if listenRepeat {
+	if listenRepeat {
+		switch {
+		case drums:
 			drumNotes, calls = cuesynth.CutDrums(drumNotes, chart.Tempo, settings.CallLength)
-		}
-		plays = cuesynth.ScheduleDrums(drumNotes, chart.DrumMode, settings, bank, calls, chart.DrumFills(difficulty),
-			cuesynth.DrumStarSim(drumNotes, chart.Tempo))
-	case prokeys:
-		if listenRepeat {
+		case prokeys:
 			keyNotes, calls = cuesynth.CutKeys(keyNotes, chart.Tempo, settings.CallLength)
-		}
-		plays = cuesynth.ScheduleProkeys(keyNotes, settings, bank, cuesynth.NewKeyBank(), calls,
-			cuesynth.KeyStarSim(keyNotes, chart.Tempo))
-	default:
-		if listenRepeat {
+		default:
 			notes, calls = cuesynth.CutNotes(notes, chart.Tempo, settings.CallLength)
 		}
-		plays = cuesynth.Schedule(notes, chart.Tempo, settings, bank, calls, cuesynth.NoteStarSim(notes, chart.Tempo),
-			0.0, math.Inf(1))
+	}
+	schedule := func(b *cuesynth.Bank) []*cuesynth.Play {
+		switch {
+		case drums:
+			return cuesynth.ScheduleDrums(drumNotes, chart.DrumMode, settings, b, calls, chart.DrumFills(difficulty),
+				cuesynth.DrumStarSim(drumNotes, chart.Tempo))
+		case prokeys:
+			return cuesynth.ScheduleProkeys(keyNotes, settings, b, cuesynth.NewKeyBank(), calls,
+				cuesynth.KeyStarSim(keyNotes, chart.Tempo))
+		default:
+			return cuesynth.Schedule(notes, chart.Tempo, settings, b, calls, cuesynth.NoteStarSim(notes, chart.Tempo),
+				0.0, math.Inf(1))
+		}
+	}
+	// A key change, as the mod's SongKey does it: every sound that starts in a key's stretch is made in
+	// that key. With Play What You Hear the stretch starts a look-ahead early, so the first note of the
+	// new key already sounds in it; with Listen and Repeat it starts at the change itself, so a pattern
+	// heard in the bars before the change stays in the old key.
+	early := ahead
+	if calls != nil {
+		early = 0
+	}
+	var plays []*cuesynth.Play
+	for i, b := range banks {
+		from, to := math.Inf(-1), math.Inf(1)
+		if i > 0 {
+			from = keys[i].Start - early
+		}
+		if i+1 < len(keys) {
+			to = keys[i+1].Start - early
+		}
+		for _, p := range schedule(b) {
+			if p.Start >= from && p.Start < to {
+				plays = append(plays, p)
+			}
+		}
 	}
 	plays = append(plays, calls.Swells(settings, bank)...)
 	if fromFirst && calls != nil && len(calls.Groups) > 0 {
@@ -240,6 +310,12 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	switch {
 	case prokeys:
 		tones = "each key at its own pitch"
+	case opt.Key >= 0 && opt.Key <= 23 && len(keys) > 1:
+		tones = fmt.Sprintf("tones in %s, the key you chose, changing key with the song at %s", KeyNames[opt.Key], keyTimes(keys))
+	case opt.Key >= 0 && opt.Key <= 23:
+		tones = "tones in " + KeyNames[opt.Key] + ", the key you chose"
+	case len(keys) > 1:
+		tones = "tones in the song key, changing key with the song at " + keyTimes(keys)
 	case chart.Key != nil:
 		tones = "tones in the song key"
 	default:
@@ -255,10 +331,23 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	summary := fmt.Sprintf("%sPlay What You Hear, %d notes, %d millisecond look-ahead, %s", kind, count,
 		int(math.RoundToEven(ahead*1000)), tones)
 	if calls != nil {
-		summary = fmt.Sprintf("%sListen and Repeat, %d patterns of up to %d notes, you play %d of %d notes, %s", kind,
-			len(calls.Groups), calls.Size, calls.Kept, calls.Total, tones)
+		bars := "bars"
+		if calls.Size == 1 {
+			bars = "bar"
+		}
+		summary = fmt.Sprintf("%sListen and Repeat, %d patterns of %d %s, you play %d of %d notes, %s", kind,
+			len(calls.Groups), calls.Size, bars, calls.Kept, calls.Total, tones)
 	}
 	return &Prepared{track, stems, delay, start, count, summary}, nil
+}
+
+// keyTimes lists when the keys after the first start: "3:30" or "1:03 and 2:48".
+func keyTimes(keys []chartfile.KeySegment) string {
+	var out []string
+	for _, k := range keys[1:] {
+		out = append(out, TimeText(k.Start))
+	}
+	return strings.Join(out, " and ")
 }
 
 // trackAdapter feeds a CueTrack to BASS without allocating in the stream callback.

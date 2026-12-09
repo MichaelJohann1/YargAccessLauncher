@@ -458,7 +458,7 @@ func ScheduleProkeys(notes []*chartfile.KeyNote, settings *Settings, bank *Bank,
 	return plays
 }
 
-// BeatTicks is a soft tick on every beat and a stronger one on each bar's first beat, on time (not
+// BeatTicks is a woodblock on every beat and a higher, louder one on each bar's first beat, on time (not
 // ahead), up to end seconds. None when Beat Ticks is off.
 func BeatTicks(tempo *chartfile.TempoMap, settings *Settings, bank *Bank, end float64) []*Play {
 	if !settings.BeatTicks {

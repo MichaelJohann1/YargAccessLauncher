@@ -278,8 +278,10 @@ type Chart struct {
 	IsMidi        bool
 	HopoThreshold int
 	// Key is nil when the chart has too few pitched notes to tell (and always for a .chart).
-	Key      *Key
-	DrumMode string
+	Key *Key
+	// KeySegments is the song's keys in order (one unless it changes key); nil when Key is nil.
+	KeySegments []KeySegment
+	DrumMode    string
 
 	notes   map[string]map[string][]*Note
 	drums   map[string][]*DrumNote

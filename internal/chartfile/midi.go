@@ -310,6 +310,7 @@ func ReadMidi(data []byte, ini map[string]string) (*Chart, error) {
 	chart.generateFills()
 	chart.setBars()
 	chart.Key = detectKey(byName, tempo)
+	chart.KeySegments = keySegments(keyPitches(byName, tempo), tempo, chart.Key)
 	return chart, nil
 }
 
@@ -535,58 +536,16 @@ var (
 const MinNotes = 16
 
 func detectKey(byName map[string][]midiEvent, tempo *TempoMap) *Key {
-	hist := make([]float64, 12)
-	count := 0
-	for _, name := range []string{"PART VOCALS", "HARM1", "HARM2", "HARM3"} {
-		events := byName[name]
-		if len(events) == 0 {
-			continue
-		}
-		unpitched := map[int]bool{}
-		for _, e := range events {
-			if e.kind != evText {
-				continue
-			}
-			t := strings.TrimRightFunc(e.text, pySpace)
-			if strings.HasSuffix(t, "#") || strings.HasSuffix(t, "^") {
-				unpitched[e.tick] = true
-			}
-		}
-		for note := 36; note < 85; note++ {
-			for _, r := range ranges(events, note) {
-				if unpitched[r.a] {
-					continue
-				}
-				hist[note%12] += pmax(0.1, tempo.Time(r.b)-tempo.Time(r.a))
-				count++
-			}
-		}
-	}
-	if keys := byName["PART REAL_KEYS_X"]; len(keys) > 0 {
-		for note := 48; note < 73; note++ {
-			for _, r := range ranges(keys, note) {
-				hist[note%12] += pmax(0.1, tempo.Time(r.b)-tempo.Time(r.a))
-				count++
-			}
-		}
-	}
-	if count < MinNotes {
+	notes := keyPitches(byName, tempo)
+	if len(notes) < MinNotes {
 		return nil
 	}
-	best := math.Inf(-1)
-	var result *Key
-	for tonic := 0; tonic < 12; tonic++ {
-		for _, minor := range []bool{false, true} {
-			profile := Major
-			if minor {
-				profile = Minor
-			}
-			if r := correlate(hist, profile, tonic); r > best {
-				best, result = r, &Key{tonic, minor}
-			}
-		}
+	hist := make([]float64, 12)
+	for _, n := range notes {
+		hist[n.class] += n.weight
 	}
-	return result
+	k := bestKey(hist)
+	return &k
 }
 
 func correlate(hist, profile []float64, tonic int) float64 {

@@ -1,5 +1,14 @@
 # Changelog
 
+12/9/2026 (0.1.8):
+
+- The song preview follows a song's key changes, as YargAccess 0.1.7 does. With Play What You Hear the new key starts with the first note after the change. With Listen and Repeat a pattern you hear before the change stays in the old key.
+- New on the Download songs through Chorus tab: Preview key and Preview call length, like the game's Accessibility Modifiers but for the preview only. Preview key plays the note sounds in a key you pick, and Preview call length sets how many bars each Listen and Repeat pattern lasts. Both are remembered for each chart until you close the launcher.
+- The preview picks the same key as the game for more songs: a sung note that slides to another pitch now counts as one note, as it does in YARG.
+- The preview's Beat Ticks are the game's woodblock, higher and louder on the first beat of each bar. They were still the old soft ticks.
+- The preview's spoken summary says how many bars each Listen and Repeat pattern has. It said notes before.
+- The Documents tab has the YargAccess 0.1.7 changelog: Accessibility Modifiers on the difficulty screen, note sounds that follow a song's key changes, and menu music keys on the computer keyboard only.
+
 12/3/2026 (0.1.7):
 
 - The Documents tab has the YargAccess 0.1.6 changelog: Listen and Repeat with other players cuts only player one's part.
