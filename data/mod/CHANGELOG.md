@@ -7,6 +7,7 @@
 - Settings that do nothing in the mode you play, or with your other settings, stay in the list and say "disabled" and why after their name, for example "Call Length, disabled, only for Listen and Repeat". They can't be changed until they apply.
 - Accessibility Modifiers shows Call Length with Play What You Hear as disabled, instead of leaving it out.
 - The tutorials name your look-ahead as a note value, and the Look-ahead page explains it.
+- New: F3 opens the YargAccess settings from any menu. F1 help and the Getting Started tutorial list it.
 
 12/9/2026 (0.1.7):
 

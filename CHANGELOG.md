@@ -4,7 +4,7 @@
 
 - The song preview uses your Look-ahead and Drums Look-ahead as note values at the song's tempo, as YargAccess 0.1.8 does.
 - New on the Download songs through Chorus tab: Preview look-ahead, a sixteenth, eighth or quarter note, or the game's Look-ahead setting. It is remembered for each chart until you close the launcher.
-- The Documents tab has the YargAccess 0.1.8 changelog: look-ahead as note values, cues that keep their volume when the music is turned down, and disabled settings that say why.
+- The Documents tab has the YargAccess 0.1.8 changelog: look-ahead as note values, cues that keep their volume when the music is turned down, disabled settings that say why, and F3 to open the YargAccess settings.
 
 12/9/2026 (0.1.8):
 
