@@ -45,6 +45,8 @@ type Bank struct {
 	padHz     map[string]float64
 	rolls     map[string]*Sound
 	fillRises map[int]*Sound
+	risers    map[int]*Sound // RiserFor
+	riserMs   int
 	top       float64
 
 	Riser, SPNote, SPStart, Beat, Measure *Sound
@@ -85,6 +87,8 @@ func NewBank(tonic int, minor bool, riserSeconds float64, drums bool) *Bank {
 		b.buildDrums(green, steps)
 	}
 	b.Riser = snd(Glide(top/4, top, riserSeconds, "rise", 0.3))
+	b.riserMs = int(math.RoundToEven(riserSeconds*100)) * 10
+	b.risers = map[int]*Sound{}
 	b.SPNote = snd(Sequence([]float64{top * 2, top * 3}, 0.03, 0.10, 0, 0.22))
 	b.SPStart = snd(Sequence([]float64{top, top * 1.5, top * 2, top * 3}, 0.045, 0.14, 0.3, 0.35))
 	// The game's woodblock metronome (CueBank.Woodblock): the first beat of a bar is the higher, louder block.
@@ -169,6 +173,21 @@ func (b *Bank) Roll(padID string, late bool) *Sound {
 
 // FillRise is CueBank.FillRise as CueBank.PlayFill makes it: a slow rise over seconds (0.5 to 6,
 // to the millisecond) ending on the key's top note, with a little noise.
+// RiserFor is the hit bar riser for a look-ahead of that many seconds, kept to 10 ms steps as the
+// mod's CueLead.RiserSeconds; the bank's own Riser when it is that long.
+func (b *Bank) RiserFor(seconds float64) *Sound {
+	ms := int(math.RoundToEven(seconds*100)) * 10
+	if ms == b.riserMs || ms <= 0 {
+		return b.Riser
+	}
+	if s, ok := b.risers[ms]; ok {
+		return s
+	}
+	s := snd(Glide(b.top/4, b.top, float64(ms)/1000, "rise", 0.3))
+	b.risers[ms] = s
+	return s
+}
+
 func (b *Bank) FillRise(seconds float64) *Sound {
 	ms := int(math.RoundToEven(pmax(0.5, pmin(6.0, seconds)) * 1000))
 	if s, ok := b.fillRises[ms]; ok {

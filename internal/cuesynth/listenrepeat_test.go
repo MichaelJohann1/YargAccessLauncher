@@ -85,7 +85,7 @@ func TestListenRepeatPlan(t *testing.T) {
 	}
 
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.LookAhead, false)
+	bank := NewBank(9, true, s.Lead(0, false), false)
 	plays := Schedule(kept, ch.Tempo, s, bank, c, nil, 0, math.Inf(1))
 	var strikes, clicks []float64
 	for _, p := range plays {
@@ -159,7 +159,7 @@ func TestListenRepeatDrumsAndKeys(t *testing.T) {
 			End: n.Time, Safe: n.Time, Safes: []float64{n.Time}, Gliss: true})
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.DrumLookAhead, true)
+	bank := NewBank(9, true, s.Lead(0, true), true)
 	kd, cd := CutDrums(drums, ch.Tempo, 2)
 	kicks := 0
 	for _, p := range ScheduleDrums(kd, chartfile.PRO, s, bank, cd, nil, nil) {
@@ -175,7 +175,7 @@ func TestListenRepeatDrumsAndKeys(t *testing.T) {
 	}
 
 	kb := NewKeyBank()
-	kbank := NewBank(9, true, s.LookAhead, false)
+	kbank := NewBank(9, true, s.Lead(0, false), false)
 	kk, ck := CutKeys(keys, ch.Tempo, 2)
 	strikes, clicks := 0, 0
 	for _, p := range ScheduleProkeys(kk, s, kbank, kb, ck, nil) {
@@ -229,7 +229,7 @@ func TestListenRepeatChartFile(t *testing.T) {
 					ticks, calls = append(ticks, n.Tick), append(calls, c.Of(n))
 				}
 				checkCalls(t, c, ch.Tempo, ticks, calls)
-				bank := NewBank(9, true, s.LookAhead, false)
+				bank := NewBank(9, true, s.Lead(0, false), false)
 				checkNoSoundInAnswers(t, Schedule(kept, ch.Tempo, s, bank, c, nil, 0, math.Inf(1)), c, bank)
 				t.Logf("guitar %s, length %d: %d of %d notes kept in %d groups", d, size, c.Kept, c.Total, len(c.Groups))
 			}
@@ -290,7 +290,7 @@ func TestListenRepeatProkeysHold(t *testing.T) {
 	s := DefaultSettings()
 	kb := NewKeyBank()
 	var holds []*Play
-	for _, p := range ScheduleProkeys(kept, s, NewBank(9, true, s.LookAhead, false), kb, c, nil) {
+	for _, p := range ScheduleProkeys(kept, s, NewBank(9, true, s.Lead(0, false), false), kb, c, nil) {
 		if p.Looped {
 			holds = append(holds, p)
 		}

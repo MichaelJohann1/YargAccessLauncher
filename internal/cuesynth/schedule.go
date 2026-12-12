@@ -152,11 +152,11 @@ func events(notes []*chartfile.Note, tempo *chartfile.TempoMap) []*event {
 // sim is the star power bar for the phrase start chime (nil: every phrase start chimes).
 func Schedule(notes []*chartfile.Note, tempo *chartfile.TempoMap, settings *Settings, bank *Bank, calls *Calls,
 	sim *StarSim, start, end float64) []*Play {
-	lead := settings.LookAhead
+	lead := func(t float64) float64 { return settings.Lead(t, false) }
 	evs := events(notes, tempo)
 	for _, e := range evs {
 		e.call = calls.Of(e.note)
-		e.cue = e.note.Time - lead
+		e.cue = e.note.Time - lead(e.note.Time)
 		if e.call != nil {
 			e.cue = e.call.Time
 		}
@@ -236,14 +236,14 @@ func Schedule(notes []*chartfile.Note, tempo *chartfile.TempoMap, settings *Sett
 		} else if e.note.Star {
 			sparkle(e.note, cue)
 		}
-		if !hasCall && e.gap >= lead+0.02 {
-			add(newPlay(cue, bank.Riser, 0.0, 0.8*vol("sweep")*master))
+		if !hasCall && e.gap >= lead(e.note.Time)+0.02 {
+			add(newPlay(cue, bank.RiserFor(lead(e.note.Time)), 0.0, 0.8*vol("sweep")*master))
 		}
 	}
 
 	for _, e := range evs {
 		t := e.note.Time
-		if start <= t && t < end && (e.call != nil || MinClickGap <= e.gap && e.gap < lead+0.02) {
+		if start <= t && t < end && (e.call != nil || MinClickGap <= e.gap && e.gap < lead(t)+0.02) {
 			add(newPlay(t, bank.Click, 0.0, 0.7*vol("click")*master))
 		}
 	}
@@ -284,12 +284,12 @@ func KeyStarSim(notes []*chartfile.KeyNote, tempo *chartfile.TempoMap) *StarSim 
 }
 
 // cueOrder is the notes' indexes in the order their sounds play (by cue, ties in chart order).
-func cueOrder(ev []*chartfile.KeyNote, cl []*Call, lead float64) []int {
+func cueOrder(ev []*chartfile.KeyNote, cl []*Call, lead func(float64) float64) []int {
 	cue := func(i int) float64 {
 		if cl[i] != nil {
 			return cl[i].Time
 		}
-		return ev[i].Time - lead
+		return ev[i].Time - lead(ev[i].Time)
 	}
 	order := make([]int, len(ev))
 	for i := range order {
@@ -330,7 +330,7 @@ func sameKeys(a, b []int) bool {
 // after its start: the note's hit time, or its call time in a call.
 func ScheduleProkeys(notes []*chartfile.KeyNote, settings *Settings, bank *Bank, keys *KeyBank, calls *Calls,
 	sim *StarSim) []*Play {
-	lead := settings.LookAhead
+	lead := func(t float64) float64 { return settings.Lead(t, false) }
 	vol, master := settings.Volume, settings.Master
 	var plays []*Play
 	add := func(p *Play) *Play {
@@ -393,7 +393,7 @@ func ScheduleProkeys(notes []*chartfile.KeyNote, settings *Settings, bank *Bank,
 	for _, i := range cueOrder(ev, cl, lead) {
 		n := ev[i]
 		c := cl[i]
-		cue := n.Time - lead
+		cue := n.Time - lead(n.Time)
 		if c != nil {
 			cue = c.Time
 		}
@@ -443,12 +443,12 @@ func ScheduleProkeys(notes []*chartfile.KeyNote, settings *Settings, bank *Bank,
 				add(newPlay(cue, bank.SPNote, 0.0, 0.8*vol("spnote")*master))
 			}
 		}
-		if !gliss[i] && c == nil && gaps[i] >= lead+0.02 {
-			add(newPlay(cue, bank.Riser, 0.0, 0.8*vol("sweep")*master))
+		if !gliss[i] && c == nil && gaps[i] >= lead(n.Time)+0.02 {
+			add(newPlay(cue, bank.RiserFor(lead(n.Time)), 0.0, 0.8*vol("sweep")*master))
 		}
 	}
 	for i, n := range ev {
-		if !gliss[i] && (cl[i] != nil || MinClickGap <= gaps[i] && gaps[i] < lead+0.02) {
+		if !gliss[i] && (cl[i] != nil || MinClickGap <= gaps[i] && gaps[i] < lead(n.Time)+0.02) {
 			add(newPlay(n.Time, bank.Click, 0.0, 0.7*vol("click")*master))
 		}
 		if n.End-n.Time >= MinHold {

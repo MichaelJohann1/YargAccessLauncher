@@ -113,6 +113,9 @@ type Options struct {
 	// CallLength is the Listen and Repeat pattern length in bars (1, 2 or 4), or 0 for the game's
 	// Call Length setting.
 	CallLength int
+	// LookAhead is the Play What You Hear look-ahead as 16, 8 or 4 (a sixteenth, eighth or quarter
+	// note) for every part, or 0 for the game's Look-ahead and Drums Look-ahead settings.
+	LookAhead int
 }
 
 // KeyNames are the keys in the order of Options.Key: C major, C minor, C sharp major and so on.
@@ -220,10 +223,12 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	// The song key's pentatonic scale, A minor when no key can be found (as the mod), one bank of
 	// sounds per key when the song changes key.
 	keys := songKeys(chart, opt.Key)
-	ahead := settings.LookAhead
-	if drums {
-		ahead = settings.DrumLookAhead
+	settings.Tempo = chart.Tempo
+	if opt.LookAhead == 16 || opt.LookAhead == 8 || opt.LookAhead == 4 {
+		settings.LookAheadNote, settings.DrumLookAheadNote = opt.LookAhead, opt.LookAhead
 	}
+	// The riser of the bank is for the look-ahead at the first note; others are made as needed.
+	ahead := settings.Lead(first, drums)
 	banks := make([]*cuesynth.Bank, len(keys))
 	for i, k := range keys {
 		banks[i] = cuesynth.NewBank(k.Tonic, k.Minor, ahead, drums)
@@ -261,18 +266,20 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	// that key. With Play What You Hear the stretch starts a look-ahead early, so the first note of the
 	// new key already sounds in it; with Listen and Repeat it starts at the change itself, so a pattern
 	// heard in the bars before the change stays in the old key.
-	early := ahead
-	if calls != nil {
-		early = 0
+	early := func(t float64) float64 {
+		if calls != nil {
+			return 0
+		}
+		return settings.Lead(t, drums)
 	}
 	var plays []*cuesynth.Play
 	for i, b := range banks {
 		from, to := math.Inf(-1), math.Inf(1)
 		if i > 0 {
-			from = keys[i].Start - early
+			from = keys[i].Start - early(keys[i].Start)
 		}
 		if i+1 < len(keys) {
-			to = keys[i+1].Start - early
+			to = keys[i+1].Start - early(keys[i+1].Start)
 		}
 		for _, p := range schedule(b) {
 			if p.Start >= from && p.Start < to {
@@ -328,8 +335,8 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	case prokeys:
 		kind = "pro keys, "
 	}
-	summary := fmt.Sprintf("%sPlay What You Hear, %d notes, %d millisecond look-ahead, %s", kind, count,
-		int(math.RoundToEven(ahead*1000)), tones)
+	summary := fmt.Sprintf("%sPlay What You Hear, %d notes, %s look-ahead, %s", kind, count,
+		settings.LeadText(drums), tones)
 	if calls != nil {
 		bars := "bars"
 		if calls.Size == 1 {

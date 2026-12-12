@@ -113,7 +113,7 @@ type drumLane struct {
 // lane notes play as plain notes, and the answer has no sounds.
 func ScheduleDrums(notes []*chartfile.DrumNote, mode string, settings *Settings, bank *Bank, calls *Calls,
 	fills []chartfile.Phrase, sim *StarSim) []*Play {
-	lead := settings.DrumLookAhead
+	lead := func(t float64) float64 { return settings.Lead(t, true) }
 	vol, master := settings.Volume, settings.Master
 	var plays []*Play
 	play := func(p *Play) *Play {
@@ -171,7 +171,7 @@ func ScheduleDrums(notes []*chartfile.DrumNote, mode string, settings *Settings,
 		lanes = append(lanes, lane)
 	}
 	for _, e := range events {
-		e.cue = e.note.Time - lead
+		e.cue = e.note.Time - lead(e.note.Time)
 		if e.call != nil {
 			e.cue = e.call.Time
 		}
@@ -217,7 +217,7 @@ func ScheduleDrums(notes []*chartfile.DrumNote, mode string, settings *Settings,
 		star(n, cue)
 	}
 	for _, l := range lanes {
-		cue := l.start - lead
+		cue := l.start - lead(l.start)
 		if l.end <= cue {
 			continue
 		}
@@ -232,9 +232,9 @@ func ScheduleDrums(notes []*chartfile.DrumNote, mode string, settings *Settings,
 		}
 	}
 	for _, f := range fills {
-		cue := f.Time - lead
+		cue := f.Time - lead(f.Time)
 		if f.End > cue && sim.CanActivate(cue) {
-			play(newPlay(cue, bank.FillRise(f.End-lead-cue), 0.0, 0.7*vol("drumfill")*master))
+			play(newPlay(cue, bank.FillRise(f.End-lead(f.End)-cue), 0.0, 0.7*vol("drumfill")*master))
 		}
 	}
 	return plays

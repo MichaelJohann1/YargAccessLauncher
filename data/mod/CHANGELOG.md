@@ -1,5 +1,13 @@
 # Changelog
 
+12/12/2026 (0.1.8):
+
+- Look-ahead and Drums Look-ahead are now note values: a sixteenth, eighth or quarter note at the song's tempo, so the time follows the song, longer when it is slow and shorter when it is fast. An eighth note is recommended. The millisecond choices are gone, and everyone starts on an eighth note.
+- The accessibility cues keep their own volume when you turn YARG's master music volume down. Only the Accessibility Cues volumes change them.
+- Settings that do nothing in the mode you play, or with your other settings, stay in the list and say "disabled" and why after their name, for example "Call Length, disabled, only for Listen and Repeat". They can't be changed until they apply.
+- Accessibility Modifiers shows Call Length with Play What You Hear as disabled, instead of leaving it out.
+- The tutorials name your look-ahead as a note value, and the Look-ahead page explains it.
+
 12/9/2026 (0.1.7):
 
 - New on the difficulty screen: Accessibility Modifiers, under Modifiers. Enter opens it. Call Length sets how many bars each Listen and Repeat pattern lasts in that song, and Tone Key sets the key its note sounds play in. Both are kept for the song.

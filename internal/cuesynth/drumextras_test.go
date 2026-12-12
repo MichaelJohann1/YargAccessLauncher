@@ -36,7 +36,7 @@ func TestDrumRollLane(t *testing.T) {
 	ch := drumsChart(lines, nil)
 	notes := ch.DrumNotes("expert")
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.DrumLookAhead, true)
+	bank := NewBank(9, true, s.Lead(0, true), true)
 	plays := ScheduleDrums(notes, ch.DrumMode, s, bank, nil, nil, nil)
 	var loops []*Play
 	kick, red, blue := 0, 0, 0
@@ -52,7 +52,7 @@ func TestDrumRollLane(t *testing.T) {
 			blue++
 		}
 	}
-	if len(loops) != 1 || loops[0].Sound != bank.Roll("padred", false) || !near(loops[0].Start, 2.0-0.2) ||
+	if len(loops) != 1 || loops[0].Sound != bank.Roll("padred", false) || !near(loops[0].Start, 2.0-0.25) ||
 		!near(loops[0].Stop, ch.Tempo.Time(768+48*7)) || !near(loops[0].FadeIn, 0.02) || !near(loops[0].Volume, 0.7) {
 		t.Fatalf("roll loops %+v", loops)
 	}
@@ -102,12 +102,12 @@ func TestDrumFlam(t *testing.T) {
 	}
 	s := DefaultSettings()
 	s.CueRepeats = true
-	bank := NewBank(9, true, s.DrumLookAhead, true)
+	bank := NewBank(9, true, s.Lead(0, true), true)
 	var got []string
 	for _, p := range ScheduleDrums(notes, chartfile.PRO, s, bank, nil, nil, nil) {
 		for _, id := range []string{"padred", "padyellow", "padblue"} {
 			if p.Sound == bank.Pads[id] {
-				got = append(got, fmt.Sprintf("%s@%.3f", id, p.Start+0.2))
+				got = append(got, fmt.Sprintf("%s@%.3f", id, p.Start+0.25))
 			}
 		}
 	}
@@ -132,7 +132,7 @@ func TestDrumFillAndActivator(t *testing.T) {
 		t.Fatalf("fills %v, activator %v", fills, notes[12].Activator)
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.DrumLookAhead, true)
+	bank := NewBank(9, true, s.Lead(0, true), true)
 	sim := DrumStarSim(notes, ch.Tempo)
 	var rise, act *Play
 	for _, p := range ScheduleDrums(notes, ch.DrumMode, s, bank, nil, fills, sim) {
@@ -143,7 +143,7 @@ func TestDrumFillAndActivator(t *testing.T) {
 			act = p
 		}
 	}
-	if rise == nil || !near(rise.Start, 4.0-0.2) || act == nil || !near(act.Start, 6.0-0.2) {
+	if rise == nil || !near(rise.Start, 4.0-0.25) || act == nil || !near(act.Start, 6.0-0.25) {
 		t.Fatalf("rise %+v, activator %+v", rise, act)
 	}
 	// The rise ends as the activator's sound plays.
@@ -215,7 +215,7 @@ func TestBigRockEndingNotCut(t *testing.T) {
 		{Tick: 192, Frets: []int{2}, EndTick: 192, Kind: chartfile.STRUM, Time: 1.5, End: 1.5, Safe: 1.5, BRE: true},
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.LookAhead, false)
+	bank := NewBank(9, true, s.Lead(0, false), false)
 	for _, p := range Schedule(five, ch.Tempo, s, bank, nil, nil, 0, math.Inf(1)) {
 		if p.Sound == bank.Strike[2] {
 			t.Fatal("a big rock ending note sounds")
@@ -239,14 +239,14 @@ func TestPhraseStartChimeNeedsQuarterBar(t *testing.T) {
 		notes[i].End, notes[i].Safe = notes[i].Time, notes[i].Time
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.LookAhead, false)
+	bank := NewBank(9, true, s.Lead(0, false), false)
 	var chimes, sparkles []float64
 	for _, p := range Schedule(notes, ch.Tempo, s, bank, nil, NoteStarSim(notes, ch.Tempo), -10, math.Inf(1)) {
 		if p.Sound == bank.SPStart {
-			chimes = append(chimes, round3(p.Start+s.LookAhead))
+			chimes = append(chimes, round3(p.Start+s.Lead(0, false)))
 		}
 		if p.Sound == bank.SPNote {
-			sparkles = append(sparkles, round3(p.Start+s.LookAhead))
+			sparkles = append(sparkles, round3(p.Start+s.Lead(0, false)))
 		}
 	}
 	if len(chimes) != 1 || chimes[0] != 2.0 || len(sparkles) != 2 {
@@ -268,7 +268,7 @@ func TestGeneratedFillSoundsLikeCharted(t *testing.T) {
 		t.Fatalf("made fills %+v", f)
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.DrumLookAhead, true)
+	bank := NewBank(9, true, s.Lead(0, true), true)
 	type cue struct {
 		start, vol, pan float64
 		sound           *Sound
