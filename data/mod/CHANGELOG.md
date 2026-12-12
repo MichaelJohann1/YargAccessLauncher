@@ -1,5 +1,9 @@
 # Changelog
 
+12/12/2026 (0.1.9):
+
+- Improved logging for profiles. The log lists every profile when the game starts, each profile's binds when it connects, the controller type picked for a gamepad, binds added or removed in the binding editor, and how many times each button was pressed in a song. This helps find out why a controller isn't working.
+
 12/12/2026 (0.1.8):
 
 - Look-ahead and Drums Look-ahead are now note values: a sixteenth, eighth or quarter note at the song's tempo, so the time follows the song, longer when it is slow and shorter when it is fast. An eighth note is recommended. The millisecond choices are gone, and everyone starts on an eighth note.

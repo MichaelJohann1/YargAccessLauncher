@@ -1,5 +1,9 @@
 # Changelog
 
+12/12/2026 (0.1.10):
+
+- The Documents tab has the YargAccess 0.1.9 changelog: improved logging for profiles.
+
 12/12/2026 (0.1.9):
 
 - The song preview uses your Look-ahead and Drums Look-ahead as note values at the song's tempo, as YargAccess 0.1.8 does.
