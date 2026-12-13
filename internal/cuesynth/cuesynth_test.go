@@ -91,23 +91,21 @@ func TestReadSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := "[Other]\nLookAheadMs = \"999\"\n[YargAccess]\nLookAheadMs = \"400\"\nCueRepeats = true\n" +
-		"PlayMode = \"hear\"\nCallLength = \"1\"\nCallLengthBars = true\nCueVolume = 50.0\nVolume_green = 20.0\n" +
-		"DrumLookAheadNote = \"sixteenth\"\nLookAheadNote = \"bogus\"\n"
+		"PlayMode = \"hear\"\nCallLength = \"1\"\nCallLengthBars = true\nCueVolume = 50.0\nVolume_green = 20.0\n"
 	if err := os.WriteFile(filepath.Join(ud, "MelonPreferences.cfg"), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := ReadSettings(dir)
-	if !s.CueRepeats || s.ListenRepeat || s.CallLength != 1 {
+	// A saved 400 is above the 300 ms limit, so it reads as 300.
+	if s.Lead(0, false) != 0.3 || !s.CueRepeats || s.ListenRepeat || s.CallLength != 1 {
 		t.Fatalf("%+v", s)
-	}
-	if s.LookAheadNote != 8 || s.DrumLookAheadNote != 16 {
-		t.Fatalf("note values %+v", s)
 	}
 	if s.Master != 0.5 || s.Volume("green") != 0.2 || s.Volume("red") != 1.0 {
 		t.Fatalf("%+v", s)
 	}
 	d := ReadSettings(filepath.Join(dir, "missing"))
-	if d.LookAheadNote != 8 || d.DrumLookAheadNote != 8 || d.CueRepeats || !d.ListenRepeat || d.CallLength != 2 {
+	// Play What You Hear is the default; Look-ahead 300 ms, Drums Look-ahead 200 ms.
+	if d.Lead(0, false) != 0.3 || d.Lead(0, true) != 0.2 || d.CueRepeats || d.ListenRepeat || d.CallLength != 2 {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -120,12 +118,12 @@ func TestSchedulePlacesCuesAhead(t *testing.T) {
 	plays := Schedule(notes, ch.Tempo, s, bank, nil, nil, 0.0, 30.0)
 	found := false
 	for _, p := range plays {
-		if near(p.Start, 0.75) && p.Looped && near(p.Stop, 1.875) {
+		if near(p.Start, 0.7) && p.Looped && near(p.Stop, 1.875) {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("no hold from 0.75 to 1.875")
+		t.Fatal("no hold from 0.7 to 1.875")
 	}
 	release, chord := false, false
 	for _, p := range plays {
@@ -191,17 +189,17 @@ func TestChartDrumsAndSounds(t *testing.T) {
 		}
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.Lead(0, true), true)
+	bank := NewBank(9, true, s.Lead(0, false), true)
 	plays := ScheduleDrums(notes, ch.DrumMode, s, bank, nil, nil, nil)
 	kick, ghost, whisper, accent, crack, marks := false, false, false, false, false, 0
 	for _, p := range plays {
-		kick = kick || p.Sound == bank.Pads["kick"] && near(p.Start, -0.25)
+		kick = kick || p.Sound == bank.Pads["kick"] && near(p.Start, -0.2)
 		// The ghost (1.0 s) and the accent (1.5 s) play the Drums Look-ahead early, each with its mark
 		// at the same time and pan.
-		ghost = ghost || p.Sound == bank.Pads["padblue"] && near(p.Volume, 0.35) && near(p.Start, 0.75) && near(p.Pan, 0.25)
-		whisper = whisper || p.Sound == bank.Ghost && near(p.Volume, 0.9) && near(p.Start, 0.75) && near(p.Pan, 0.25)
-		accent = accent || p.Sound == bank.Pads["padgreen"] && near(p.Volume, 1.0) && near(p.Start, 1.25) && near(p.Pan, 0.75)
-		crack = crack || p.Sound == bank.Accent && near(p.Volume, 0.9) && near(p.Start, 1.25) && near(p.Pan, 0.75)
+		ghost = ghost || p.Sound == bank.Pads["padblue"] && near(p.Volume, 0.35) && near(p.Start, 0.8) && near(p.Pan, 0.25)
+		whisper = whisper || p.Sound == bank.Ghost && near(p.Volume, 0.9) && near(p.Start, 0.8) && near(p.Pan, 0.25)
+		accent = accent || p.Sound == bank.Pads["padgreen"] && near(p.Volume, 1.0) && near(p.Start, 1.3) && near(p.Pan, 0.75)
+		crack = crack || p.Sound == bank.Accent && near(p.Volume, 0.9) && near(p.Start, 1.3) && near(p.Pan, 0.75)
 		if p.Sound == bank.Ghost || p.Sound == bank.Accent {
 			marks++
 		}
@@ -213,16 +211,6 @@ func TestChartDrumsAndSounds(t *testing.T) {
 	}
 	if !kick || !ghost || !whisper || !accent || !crack || marks != 2 {
 		t.Fatalf("kick %v ghost %v whisper %v accent %v crack %v marks %d", kick, ghost, whisper, accent, crack, marks)
-	}
-	beats := BeatTicks(ch.Tempo, s, bank, 2.1)
-	want := []struct {
-		t       float64
-		measure bool
-	}{{0.0, true}, {0.5, false}, {1.0, false}, {1.5, false}, {2.0, true}}
-	for i, w := range want {
-		if round3(beats[i].Start) != w.t || (beats[i].Sound == bank.Measure) != w.measure {
-			t.Fatalf("beat %d: %v", i, beats[i])
-		}
 	}
 }
 
@@ -236,7 +224,7 @@ func TestDrumRepeatsPlayEveryNote(t *testing.T) {
 			Time: 1.0 + 0.25*float64(i)})
 	}
 	s := DefaultSettings()
-	bank := NewBank(9, true, s.Lead(0, true), true)
+	bank := NewBank(9, true, s.Lead(0, false), true)
 	for _, cue := range []bool{false, true} {
 		s.CueRepeats = cue
 		kicks := 0
@@ -275,11 +263,11 @@ func TestProkeysSchedule(t *testing.T) {
 		if p.Looped {
 			holds = append(holds, p)
 		}
-		if near(p.Start, 2.75) && !p.Looped && p.Sound != bank.Riser {
+		if near(p.Start, 2.7) && !p.Looped && p.Sound != bank.Riser {
 			at27++
 		}
 	}
-	if len(strikes) != 2 || strikes[0] != 0.75 || strikes[1] != 0.75 {
+	if len(strikes) != 2 || strikes[0] != 0.7 || strikes[1] != 0.7 {
 		t.Fatalf("strikes %v", strikes)
 	}
 	if len(holds) != 2 || !near(holds[0].Stop, 2.1) || !near(holds[1].Stop, 2.1) {
@@ -290,30 +278,5 @@ func TestProkeysSchedule(t *testing.T) {
 	}
 	if at27 != 1 {
 		t.Fatalf("%d plays at 2.7", at27)
-	}
-}
-
-func TestLeadFollowsTheTempo(t *testing.T) {
-	// 120 beats per minute for 4 beats, then 60.
-	m := &chartfile.TempoMap{Resolution: 480, Tempos: []chartfile.Tempo{{Tick: 0, US: 500000}, {Tick: 1920, US: 1000000}}}
-	m.Finish()
-	s := DefaultSettings()
-	s.Tempo = m
-	if got := s.Lead(1.0, false); math.Abs(got-0.25) > 1e-6 {
-		t.Fatalf("eighth at 120: %v", got)
-	}
-	s.LookAheadNote = 4
-	if got := s.Lead(1.0, false); math.Abs(got-0.5) > 1e-6 {
-		t.Fatalf("quarter at 120: %v", got)
-	}
-	if got := s.Lead(4.0, false); math.Abs(got-1.0) > 1e-6 {
-		t.Fatalf("quarter at 60: %v", got)
-	}
-	s.DrumLookAheadNote = 16
-	if got := s.Lead(1.0, true); math.Abs(got-0.125) > 1e-6 {
-		t.Fatalf("sixteenth at 120: %v", got)
-	}
-	if s.LeadText(false) != "quarter note" || s.LeadText(true) != "sixteenth note" {
-		t.Fatal(s.LeadText(false), s.LeadText(true))
 	}
 }

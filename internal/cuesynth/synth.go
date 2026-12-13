@@ -1,12 +1,12 @@
 // Package cuesynth rebuilds the mod's gameplay sounds so the launcher can preview a chart before it
 // is downloaded into the game. It is a port of the mod's Audio/Synth.cs and Audio/CueBank.cs (the
 // sound recipes), Gameplay/HighwaySound.cs, Gameplay/DrumSound.cs and Gameplay/ProKeysSound.cs (when
-// each sound plays), Gameplay/ListenRepeat.cs (the calls) and Gameplay/BeatTicks.cs, by way of the
+// each sound plays), Gameplay/ListenRepeat.cs (the calls), by way of the
 // Python launcher's cuesynth.py. Change those and this together.
 //
 // Only the sounds a player hears before pressing anything are made: the note and pad sounds, held
 // tones, the chord marker, the hit bar riser or click, the Let go chimes,
-// the star power phrase start and sparkle, the Listen and Repeat swells, and the beat ticks.
+// the star power phrase start and sparkle, and the Listen and Repeat swells.
 // Hit, miss and star power level sounds depend on the playing, so the preview has none.
 //
 // CueTrack mixes them into a stereo float stream at 44100 Hz, a chunk at a time. Pans follow BASS for
@@ -77,6 +77,30 @@ func Loop(f, bright, peak float64) []float64 {
 	d := make([]float64, n)
 	for i := range d {
 		d[i] = wave(2*math.Pi*float64(k)*float64(i)/float64(n), bright)
+	}
+	normalize(d, peak)
+	return d
+}
+
+// NoiseLoop is one second of band-passed noise around centre Hz that loops without a click (its first
+// tenth of a second crossfades with the noise after the end), as the mod's Synth.NoiseLoop: a held
+// note's sound, with no pitch.
+func NoiseLoop(centre, peak float64, seed int64) []float64 {
+	n, x := RATE, RATE/10
+	bp := NewBandPass(centre, 3.0)
+	rnd := newPyRandom(seed)
+	raw := make([]float64, n+x)
+	for i := range raw {
+		raw[i] = bp.Next(rnd.random()*2 - 1)
+	}
+	d := make([]float64, n)
+	for i := range d {
+		v := raw[i]
+		if i < x {
+			w := float64(i) / float64(x)
+			v = raw[i]*w + raw[n+i]*(1-w)
+		}
+		d[i] = v
 	}
 	normalize(d, peak)
 	return d

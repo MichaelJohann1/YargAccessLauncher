@@ -25,11 +25,9 @@ const chorusHelp = "Enter on a result downloads it. Play or pause preview plays 
 	"chosen part and difficulty from the chart's preview point, with the song and " +
 	"YargAccess's note sounds made from your YargAccess settings. Preview play style " +
 	"picks Listen and Repeat or Play What You Hear for each chart; it starts on the " +
-	"Play Style saved in the game. Preview key and Preview call length work like the game's " +
-	"Accessibility Modifiers, for the preview only: the key of the note sounds, which still " +
-	"changes when the song changes key, and how many bars each Listen and Repeat pattern lasts. " +
-	"Preview look-ahead sets how far ahead each note sounds with Play What You Hear, a sixteenth, " +
-	"eighth or quarter note, or the game's Look-ahead setting. The position slider seeks; Escape stops. Five-fret, drums and pro keys have sounds; vocals do not. " +
+	"Play Style saved in the game. Preview call length sets how many bars each Listen and Repeat " +
+	"pattern lasts, for the preview only. Preview look-ahead sets how many milliseconds ahead each note " +
+	"sounds with Play What You Hear, or uses the game's Look-ahead setting. The position slider seeks; Escape stops. Five-fret, drums and pro keys have sounds; vocals do not. " +
 	"The newest charts are listed when this tab first opens, so you can browse without searching. " +
 	"Browse all charts clears the search boxes and lists every chart in the chosen sort order, with " +
 	"the instrument and difficulty filters still applied. Type a number in Go to page and press Enter " +
@@ -40,14 +38,11 @@ const chorusHelp = "Enter on a result downloads it. Play or pause preview plays 
 type previewKey struct {
 	md5, part, diff string
 	listen          bool
-	key, call, look int
+	call, look      int
 }
 
 // Preview play style choices, in the order of the Preview play style list.
 var playStyles = []string{"Listen and Repeat", "Play What You Hear"}
-
-// Preview key choices: follow the song, then the 24 keys in preview.KeyNames order.
-var previewKeys = append([]string{"Follow the song"}, preview.KeyNames...)
 
 // Preview call length choices and their bars (0 is the game's Call Length setting).
 var (
@@ -55,14 +50,15 @@ var (
 	callLengthBars = []int{0, 1, 2, 4}
 )
 
-// Preview look-ahead choices and their note values (0 is the game's Look-ahead settings).
+// Preview look-ahead choices and their milliseconds (0 is the game's Look-ahead settings), as the
+// game's choices.
 var (
-	lookAheads     = []string{"The Look-ahead setting", "Sixteenth note", "Eighth note", "Quarter note"}
-	lookAheadNotes = []int{0, 16, 8, 4}
+	lookAheads  = []string{"The Look-ahead setting", "150 milliseconds", "200 milliseconds", "250 milliseconds", "300 milliseconds"}
+	lookAheadMs = []int{0, 150, 200, 250, 300}
 )
 
-// songChoice is what was chosen for one chart in the Preview key, call length and look-ahead lists.
-type songChoice struct{ key, call, look int }
+// songChoice is what was chosen for one chart in the Preview call length and look-ahead lists.
+type songChoice struct{ call, look int }
 
 type ChorusPage struct {
 	w         *MainWindow
@@ -86,7 +82,6 @@ type ChorusPage struct {
 	styleChoice  *walk.ComboBox
 	styles       map[string]int // chart MD5 -> the play style chosen for it
 	settingStyle bool
-	keyChoice    *walk.ComboBox
 	callChoice   *walk.ComboBox
 	lookChoice   *walk.ComboBox
 	choices      map[string]songChoice // chart MD5 -> the key and call length chosen for it
@@ -169,8 +164,6 @@ func newChorusPage(w *MainWindow) *ChorusPage {
 	hspacer(r)
 
 	r = row(tab)
-	p.keyChoice = dropDown(r, "Preview key:", previewKeys)
-	p.keyChoice.CurrentIndexChanged().Attach(p.onChoiceChanged)
 	p.callChoice = dropDown(r, "Preview call length:", callLengths)
 	p.callChoice.CurrentIndexChanged().Attach(p.onChoiceChanged)
 	p.lookChoice = dropDown(r, "Preview look-ahead:", lookAheads)
@@ -439,34 +432,32 @@ func (p *ChorusPage) fillStyle() {
 	}
 	p.settingStyle = true
 	p.styleChoice.SetCurrentIndex(i)
-	// The key and call length chosen for this chart, else follow the song and the game's setting.
+	// The call length and look-ahead chosen for this chart, else the game's settings.
 	var choice songChoice
 	if c := p.selectedChart(); c != nil {
 		choice = p.choices[c.MD5]
 	}
-	p.keyChoice.SetCurrentIndex(choice.key)
 	p.callChoice.SetCurrentIndex(choice.call)
 	p.lookChoice.SetCurrentIndex(choice.look)
 	p.settingStyle = false
 }
 
-// onChoiceChanged remembers the Preview key and Preview call length for the selected chart.
+// onChoiceChanged remembers the Preview call length and look-ahead for the selected chart.
 func (p *ChorusPage) onChoiceChanged() {
 	if p.settingStyle {
 		return
 	}
 	if c := p.selectedChart(); c != nil {
-		p.choices[c.MD5] = songChoice{max(0, p.keyChoice.CurrentIndex()), max(0, p.callChoice.CurrentIndex()),
-			max(0, p.lookChoice.CurrentIndex())}
+		p.choices[c.MD5] = songChoice{max(0, p.callChoice.CurrentIndex()), max(0, p.lookChoice.CurrentIndex())}
 	}
 }
 
-// previewOptions is the chosen Preview key, call length and look-ahead.
+// previewOptions is the chosen Preview call length and look-ahead.
 func (p *ChorusPage) previewOptions() preview.Options {
 	call := max(0, p.callChoice.CurrentIndex())
 	look := max(0, p.lookChoice.CurrentIndex())
-	return preview.Options{Key: max(0, p.keyChoice.CurrentIndex()) - 1, CallLength: callLengthBars[min(call, len(callLengthBars)-1)],
-		LookAhead: lookAheadNotes[min(look, len(lookAheadNotes)-1)]}
+	return preview.Options{CallLength: callLengthBars[min(call, len(callLengthBars)-1)],
+		LookAhead: lookAheadMs[min(look, len(lookAheadMs)-1)]}
 }
 
 func (p *ChorusPage) onStyleChosen() {
@@ -520,7 +511,7 @@ func (p *ChorusPage) onPlayPause() {
 	diff := p.previewDiffs[max(0, p.diffChoice.CurrentIndex())]
 	listen := p.styleChoice.CurrentIndex() <= 0
 	opt := p.previewOptions()
-	key := previewKey{chart.MD5, part.Key, diff, listen, opt.Key, opt.CallLength, opt.LookAhead}
+	key := previewKey{chart.MD5, part.Key, diff, listen, opt.CallLength, opt.LookAhead}
 	if player := bass.Current(); player != nil && p.previewKey != nil && *p.previewKey == key {
 		word := "Paused at"
 		if player.Toggle() == "playing" {
@@ -562,7 +553,7 @@ func (p *ChorusPage) startPreview(chart *chorus.Chart, part chorus.Part, diff st
 			errorBox(w, fmt.Sprintf("The preview could not play.\n\n%v", err), "Error")
 			return
 		}
-		p.previewKey = &previewKey{chart.MD5, part.Key, diff, listen, opt.Key, opt.CallLength, opt.LookAhead}
+		p.previewKey = &previewKey{chart.MD5, part.Key, diff, listen, opt.CallLength, opt.LookAhead}
 		p.position.SetRange(0, max(1, int(player.Length)))
 		p.setPosition(int(prepared.Start))
 		p.position.SetEnabled(true)

@@ -33,7 +33,7 @@ func tapKnock(f int) []float64 {
 //
 // A five-fret bank (drums false) has Strike, Hammer, Pull, Tap and Hold per fret (index 0 = open),
 // Chord, Click and Release. A drums bank has Pads, Click, Ghost and Accent. Both have Riser, SPNote,
-// SPStart, Beat, Measure and the Listen and Repeat swells, Listen and YourTurn.
+// SPStart and the Listen and Repeat swells, Listen and YourTurn.
 type Bank struct {
 	Strike, Hammer, Pull, Tap, Hold []*Sound
 	Chord, Click, Release           *Sound
@@ -49,8 +49,8 @@ type Bank struct {
 	riserMs   int
 	top       float64
 
-	Riser, SPNote, SPStart, Beat, Measure *Sound
-	Listen, YourTurn                      *Sound
+	Riser, SPNote, SPStart *Sound
+	Listen, YourTurn       *Sound
 }
 
 // NewBank builds every sound for a key: tonic 0..11 (C = 0), minor or major pentatonic.
@@ -74,7 +74,8 @@ func NewBank(tonic int, minor bool, riserSeconds float64, drums bool) *Bank {
 			b.Hammer = append(b.Hammer, snd(Slur(hz/2, hz, 0.32, 0.10, 0.004, 0.10, 0.3, 0.5)))
 			b.Pull = append(b.Pull, snd(Slur(hz*2, hz, 0.32, 0.10, 0.004, 0.10, 0.3, 0.5)))
 			b.Tap = append(b.Tap, snd(Overlay(tapKnock(f), Tone(hz, 0.28, 0.004, 0.10, 0.5, 0.42), 0.05)))
-			b.Hold = append(b.Hold, snd(Loop(hz, 0.5, 0.2)))
+			// A held note hisses with no pitch, so it never clashes with the song (CueBank.HoldHiss).
+			b.Hold = append(b.Hold, snd(NoiseLoop(holdHiss[f], 0.14, int64(181+f))))
 		}
 		var chord []float64
 		for k, c := range []float64{1500, 2200, 3200, 4600, 6500} {
@@ -91,20 +92,13 @@ func NewBank(tonic int, minor bool, riserSeconds float64, drums bool) *Bank {
 	b.risers = map[int]*Sound{}
 	b.SPNote = snd(Sequence([]float64{top * 2, top * 3}, 0.03, 0.10, 0, 0.22))
 	b.SPStart = snd(Sequence([]float64{top, top * 1.5, top * 2, top * 3}, 0.045, 0.14, 0.3, 0.35))
-	// The game's woodblock metronome (CueBank.Woodblock): the first beat of a bar is the higher, louder block.
-	b.Beat = snd(woodblock(700, 0.55, 63))
-	b.Measure = snd(woodblock(1050, 0.8, 64))
 	b.Listen = snd(NoiseSlide(2400, 500, 0.4, 0.4, 0.05, 0.06, 0.35, 171))
 	b.YourTurn = snd(NoiseRise(500, 3200, 0.4, 0.35, 172))
 	return b
 }
 
-// woodblock is CueBank.Woodblock: the block's main mode, a weaker inharmonic one 2.7 times up, both
-// dying in under 25 ms, and a burst of noise for the strike.
-func woodblock(f, peak float64, seed int64) []float64 {
-	body := Overlay(Tone(f, 0.08, 0.0002, 0.018, 0, 0.8), Tone(f*2.7, 0.05, 0.0002, 0.008, 0, 0.35), 0)
-	return Level(Overlay(body, Noise(f*2.2, 0.012, 0.0001, 0.003, 0.5, seed), 0), peak)
-}
+// holdHiss is the centre of each fret's held-note hiss (open, green .. orange), as CueBank.HissCentres.
+var holdHiss = []float64{700, 1000, 1400, 1950, 2700, 3700}
 
 // buildDrums is CueBank.BuildDrums: pads on the pentatonic steps above the root, cymbals the same
 // steps an octave up with a shimmer, the kick the root an octave down.
@@ -199,7 +193,7 @@ func (b *Bank) FillRise(seconds float64) *Sound {
 	return s
 }
 
-// KeyBank is each pro key's strike and held tone (CueBank.KeyStrike / KeyHold), made as they are
+// KeyBank is each pro key's strike and held sound (CueBank.KeyStrike / KeyHold), made as they are
 // needed and kept.
 type KeyBank struct {
 	strike, hold map[int]*Sound
@@ -220,11 +214,11 @@ func (k *KeyBank) Strike(midi int) *Sound {
 	return s
 }
 
-// Hold is a key's held tone; the same *Sound every time for one pitch.
+// Hold is a key's held sound, a hiss with no pitch; the same *Sound every time for one pitch.
 func (k *KeyBank) Hold(midi int) *Sound {
 	s, ok := k.hold[midi]
 	if !ok {
-		s = snd(Loop(MidiToHz(float64(midi)), 0.5, 0.18))
+		s = snd(NoiseLoop(800*math.Pow(2, float64(midi-60)/16), 0.13, int64(200+pyMod(midi, 40))))
 		k.hold[midi] = s
 	}
 	return s

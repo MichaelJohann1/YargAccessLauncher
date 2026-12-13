@@ -1,5 +1,17 @@
 # Changelog
 
+12/13/2026 (0.1.10):
+
+- Every song now plays its note sounds in the same key, so the sounds are easy to follow from song to song. The mod no longer works out each song's key or changes key with it.
+- Held notes and held pro keys now sound as a soft hiss with no pitch, so they never clash with the song. There is no pitched tone for held notes any more.
+- Beat Ticks is removed, along with the beat and bar sounds.
+- Look-ahead and Drums Look-ahead are in milliseconds again: 150, 200, 250 or 300. 300 is recommended for guitar, bass and keys, and 200 for drums. The note values are gone. Nothing goes above 300, so a note's sound never runs into the next one, and a longer saved value becomes 300.
+- Play What You Hear is now the default Play Style. If you already picked one, you keep it.
+- Accessibility Modifiers is removed from the difficulty screen, and with it the per-song Call Length and Tone Key. Call Length is the setting on the YargAccess tab, which F3 opens from any menu.
+- F3 now opens the YargAccess settings as the mod's own list, read and shown like the F1 help, instead of opening the game's Settings menu. Up and Down move, Left and Right change a value, Enter turns a checkbox on or off or opens a volume page, Escape or Backspace go back, and F3 closes it, saying "Closed" and then the menu item you were on. Changes save at once. It also opens from the pause menu, and closing it there with Escape leaves the song paused.
+- In the practice pause menu, Set A Position, Set B Position and Clear A/B now say the new position when you press them. Before, they changed it silently. The Practice Mode tutorial has a page about them.
+- The tutorials are updated to match.
+
 12/12/2026 (0.1.9):
 
 - Improved logging for profiles. The log lists every profile when the game starts, each profile's binds when it connects, the controller type picked for a gamepad, binds added or removed in the binding editor, and how many times each button was pressed in a song. This helps find out why a controller isn't working.

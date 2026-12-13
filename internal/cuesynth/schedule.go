@@ -457,20 +457,3 @@ func ScheduleProkeys(notes []*chartfile.KeyNote, settings *Settings, bank *Bank,
 	}
 	return plays
 }
-
-// BeatTicks is a woodblock on every beat and a higher, louder one on each bar's first beat, on time (not
-// ahead), up to end seconds. None when Beat Ticks is off.
-func BeatTicks(tempo *chartfile.TempoMap, settings *Settings, bank *Bank, end float64) []*Play {
-	if !settings.BeatTicks {
-		return nil
-	}
-	var out []*Play
-	for _, b := range tempo.Beats(end) {
-		cueID, s := "beat", bank.Beat
-		if b.First {
-			cueID, s = "measure", bank.Measure
-		}
-		out = append(out, newPlay(b.Time, s, 0.0, pmin(1.0, 0.8*settings.Volume(cueID)*settings.Master)))
-	}
-	return out
-}

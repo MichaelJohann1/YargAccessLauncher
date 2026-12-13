@@ -1,8 +1,8 @@
 // Package preview is the chart preview, modelled on Chorus Encore's own player: the whole chart with
 // the song, starting at the chart's preview point, with play / pause, seeking and a volume. On top of
-// the song it plays YargAccess's note sounds (five-fret parts, drums and pro keys) and beat ticks,
-// using the player's own YargAccess settings (Look-ahead, Drums Look-ahead, Cue Repeated Notes, Beat
-// Ticks, Call Length and the volumes) from the game's MelonPreferences.cfg, in either Play Style:
+// the song it plays YargAccess's note sounds (five-fret parts, drums and pro keys), using the
+// player's own YargAccess settings (Look-ahead, Drums Look-ahead, Cue Repeated Notes, Call Length
+// and the volumes) from the game's MelonPreferences.cfg, in either Play Style:
 // Listen and Repeat or Play What You Hear.
 //
 // The chart is downloaded once (the copy without a video) into %APPDATA%\YARG Access\preview, unless
@@ -106,47 +106,14 @@ func seconds(text string) (float64, bool) {
 	return float64(int64(f)) / 1000, true
 }
 
-// Options are the preview's own choices, like the mod's Accessibility Modifiers for one song.
+// Options are the preview's own choices for one song.
 type Options struct {
-	// Key is the key of the note sounds as tonic*2 + (1 for minor), or -1 to follow the song.
-	Key int
 	// CallLength is the Listen and Repeat pattern length in bars (1, 2 or 4), or 0 for the game's
 	// Call Length setting.
 	CallLength int
-	// LookAhead is the Play What You Hear look-ahead as 16, 8 or 4 (a sixteenth, eighth or quarter
-	// note) for every part, or 0 for the game's Look-ahead and Drums Look-ahead settings.
+	// LookAhead is the Play What You Hear look-ahead in milliseconds for every part, or 0 for the
+	// game's Look-ahead and Drums Look-ahead settings.
 	LookAhead int
-}
-
-// KeyNames are the keys in the order of Options.Key: C major, C minor, C sharp major and so on.
-var KeyNames = func() []string {
-	var out []string
-	for _, n := range []string{"C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"} {
-		out = append(out, n+" major", n+" minor")
-	}
-	return out
-}()
-
-// songKeys is the keys the note sounds play in, as the mod's SongKey: the song's own (A minor when it
-// has none), or the chosen key in place of the first with later keys moved by the same step.
-func songKeys(chart *chartfile.Chart, chosen int) []chartfile.KeySegment {
-	found := chart.KeySegments
-	if chosen < 0 || chosen > 23 {
-		if len(found) == 0 {
-			return []chartfile.KeySegment{{Start: 0, Tonic: 9, Minor: true}}
-		}
-		return found
-	}
-	tonic, minor := chosen/2, chosen%2 == 1
-	keys := []chartfile.KeySegment{{Start: 0, Tonic: tonic, Minor: minor}}
-	for i := 1; i < len(found); i++ {
-		keys = append(keys, chartfile.KeySegment{
-			Start: found[i].Start,
-			Tonic: ((found[i].Tonic+tonic-found[0].Tonic)%12 + 12) % 12,
-			Minor: found[i].Minor != (minor != found[0].Minor),
-		})
-	}
-	return keys
 }
 
 // Prepare loads a chart and makes its preview. listenRepeat picks the Play Style: true for Listen and
@@ -220,20 +187,12 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 		start = math.Max(0, first-1.5)
 	}
 
-	// The song key's pentatonic scale, A minor when no key can be found (as the mod), one bank of
-	// sounds per key when the song changes key.
-	keys := songKeys(chart, opt.Key)
-	settings.Tempo = chart.Tempo
-	if opt.LookAhead == 16 || opt.LookAhead == 8 || opt.LookAhead == 4 {
-		settings.LookAheadNote, settings.DrumLookAheadNote = opt.LookAhead, opt.LookAhead
+	// Every song plays in A minor pentatonic, as the mod.
+	if opt.LookAhead > 0 {
+		settings.LookAheadMs, settings.DrumLookAheadMs = opt.LookAhead, opt.LookAhead
 	}
-	// The riser of the bank is for the look-ahead at the first note; others are made as needed.
 	ahead := settings.Lead(first, drums)
-	banks := make([]*cuesynth.Bank, len(keys))
-	for i, k := range keys {
-		banks[i] = cuesynth.NewBank(k.Tonic, k.Minor, ahead, drums)
-	}
-	bank := banks[0]
+	bank := cuesynth.NewBank(9, true, ahead, drums)
 	end := lastEnd + 2.0
 	if drums {
 		end = last + 2.0
@@ -249,50 +208,23 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 			notes, calls = cuesynth.CutNotes(notes, chart.Tempo, settings.CallLength)
 		}
 	}
-	schedule := func(b *cuesynth.Bank) []*cuesynth.Play {
-		switch {
-		case drums:
-			return cuesynth.ScheduleDrums(drumNotes, chart.DrumMode, settings, b, calls, chart.DrumFills(difficulty),
-				cuesynth.DrumStarSim(drumNotes, chart.Tempo))
-		case prokeys:
-			return cuesynth.ScheduleProkeys(keyNotes, settings, b, cuesynth.NewKeyBank(), calls,
-				cuesynth.KeyStarSim(keyNotes, chart.Tempo))
-		default:
-			return cuesynth.Schedule(notes, chart.Tempo, settings, b, calls, cuesynth.NoteStarSim(notes, chart.Tempo),
-				0.0, math.Inf(1))
-		}
-	}
-	// A key change, as the mod's SongKey does it: every sound that starts in a key's stretch is made in
-	// that key. With Play What You Hear the stretch starts a look-ahead early, so the first note of the
-	// new key already sounds in it; with Listen and Repeat it starts at the change itself, so a pattern
-	// heard in the bars before the change stays in the old key.
-	early := func(t float64) float64 {
-		if calls != nil {
-			return 0
-		}
-		return settings.Lead(t, drums)
-	}
 	var plays []*cuesynth.Play
-	for i, b := range banks {
-		from, to := math.Inf(-1), math.Inf(1)
-		if i > 0 {
-			from = keys[i].Start - early(keys[i].Start)
-		}
-		if i+1 < len(keys) {
-			to = keys[i+1].Start - early(keys[i+1].Start)
-		}
-		for _, p := range schedule(b) {
-			if p.Start >= from && p.Start < to {
-				plays = append(plays, p)
-			}
-		}
+	switch {
+	case drums:
+		plays = cuesynth.ScheduleDrums(drumNotes, chart.DrumMode, settings, bank, calls, chart.DrumFills(difficulty),
+			cuesynth.DrumStarSim(drumNotes, chart.Tempo))
+	case prokeys:
+		plays = cuesynth.ScheduleProkeys(keyNotes, settings, bank, cuesynth.NewKeyBank(), calls,
+			cuesynth.KeyStarSim(keyNotes, chart.Tempo))
+	default:
+		plays = cuesynth.Schedule(notes, chart.Tempo, settings, bank, calls, cuesynth.NoteStarSim(notes, chart.Tempo),
+			0.0, math.Inf(1))
 	}
 	plays = append(plays, calls.Swells(settings, bank)...)
 	if fromFirst && calls != nil && len(calls.Groups) > 0 {
 		// Start before the first listen swell, not the first note.
 		start = math.Max(0, math.Min(start, calls.Groups[0].CallStart-cuesynth.SwellLength-1.5))
 	}
-	plays = append(plays, cuesynth.BeatTicks(chart.Tempo, settings, bank, end)...)
 	if settings.Mono {
 		for _, p := range plays {
 			p.Pan = 0
@@ -313,20 +245,9 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 	}
 	delay, _ := seconds(pkg.Metadata["delay"])
 
-	var tones string
-	switch {
-	case prokeys:
+	tones := "tones in A minor pentatonic, the same for every song"
+	if prokeys {
 		tones = "each key at its own pitch"
-	case opt.Key >= 0 && opt.Key <= 23 && len(keys) > 1:
-		tones = fmt.Sprintf("tones in %s, the key you chose, changing key with the song at %s", KeyNames[opt.Key], keyTimes(keys))
-	case opt.Key >= 0 && opt.Key <= 23:
-		tones = "tones in " + KeyNames[opt.Key] + ", the key you chose"
-	case len(keys) > 1:
-		tones = "tones in the song key, changing key with the song at " + keyTimes(keys)
-	case chart.Key != nil:
-		tones = "tones in the song key"
-	default:
-		tones = "tones in A minor, because the song has no vocals or pro keys chart to take a key from"
 	}
 	kind := ""
 	switch {
@@ -346,15 +267,6 @@ func Prepare(path, part, difficulty, gameDir string, previewStartMs int, listenR
 			len(calls.Groups), calls.Size, bars, calls.Kept, calls.Total, tones)
 	}
 	return &Prepared{track, stems, delay, start, count, summary}, nil
-}
-
-// keyTimes lists when the keys after the first start: "3:30" or "1:03 and 2:48".
-func keyTimes(keys []chartfile.KeySegment) string {
-	var out []string
-	for _, k := range keys[1:] {
-		out = append(out, TimeText(k.Start))
-	}
-	return strings.Join(out, " and ")
 }
 
 // trackAdapter feeds a CueTrack to BASS without allocating in the stream callback.

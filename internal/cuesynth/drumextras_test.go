@@ -52,7 +52,7 @@ func TestDrumRollLane(t *testing.T) {
 			blue++
 		}
 	}
-	if len(loops) != 1 || loops[0].Sound != bank.Roll("padred", false) || !near(loops[0].Start, 2.0-0.25) ||
+	if len(loops) != 1 || loops[0].Sound != bank.Roll("padred", false) || !near(loops[0].Start, 2.0-0.2) ||
 		!near(loops[0].Stop, ch.Tempo.Time(768+48*7)) || !near(loops[0].FadeIn, 0.02) || !near(loops[0].Volume, 0.7) {
 		t.Fatalf("roll loops %+v", loops)
 	}
@@ -107,7 +107,7 @@ func TestDrumFlam(t *testing.T) {
 	for _, p := range ScheduleDrums(notes, chartfile.PRO, s, bank, nil, nil, nil) {
 		for _, id := range []string{"padred", "padyellow", "padblue"} {
 			if p.Sound == bank.Pads[id] {
-				got = append(got, fmt.Sprintf("%s@%.3f", id, p.Start+0.25))
+				got = append(got, fmt.Sprintf("%s@%.3f", id, p.Start+0.2))
 			}
 		}
 	}
@@ -143,7 +143,7 @@ func TestDrumFillAndActivator(t *testing.T) {
 			act = p
 		}
 	}
-	if rise == nil || !near(rise.Start, 4.0-0.25) || act == nil || !near(act.Start, 6.0-0.25) {
+	if rise == nil || !near(rise.Start, 4.0-0.2) || act == nil || !near(act.Start, 6.0-0.2) {
 		t.Fatalf("rise %+v, activator %+v", rise, act)
 	}
 	// The rise ends as the activator's sound plays.

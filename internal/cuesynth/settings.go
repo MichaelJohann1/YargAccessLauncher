@@ -1,33 +1,28 @@
 package cuesynth
 
 import (
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
-
-	"github.com/MichaelJohann1/YargAccessLauncher/internal/chartfile"
 )
 
 // Settings is the mod's sound options that change the preview.
 type Settings struct {
-	// Look-ahead and Drums Look-ahead: 16, 8 or 4 for a sixteenth, eighth or quarter note.
-	LookAheadNote, DrumLookAheadNote int
-	// The chart's tempo map, which a note value is measured along (Lead). Set by the preview.
-	Tempo        *chartfile.TempoMap
-	CueRepeats   bool
-	Mono         bool // Mono Sound: every cue in the centre
-	BeatTicks    bool
-	ListenRepeat bool    // Play Style: Listen and Repeat (false: Play What You Hear)
-	CallLength   int     // Listen and Repeat: bars in each pattern, 1, 2 or 4
-	Master       float64 // 0..1
-	Volumes      map[string]float64
+	// Look-ahead and Drums Look-ahead in milliseconds.
+	LookAheadMs, DrumLookAheadMs int
+	CueRepeats                   bool
+	Mono                         bool    // Mono Sound: every cue in the centre
+	ListenRepeat                 bool    // Play Style: Listen and Repeat (false: Play What You Hear)
+	CallLength                   int     // Listen and Repeat: bars in each pattern, 1, 2 or 4
+	Master                       float64 // 0..1
+	Volumes                      map[string]float64
 }
 
 // DefaultSettings is the mod's defaults.
 func DefaultSettings() *Settings {
-	return &Settings{LookAheadNote: 8, DrumLookAheadNote: 8, BeatTicks: true, ListenRepeat: true, CallLength: 2,
+	return &Settings{LookAheadMs: 300, DrumLookAheadMs: 200, CallLength: 2,
 		Master: 1.0, Volumes: map[string]float64{}}
 }
 
@@ -86,15 +81,14 @@ func ReadSettings(gameDir string) *Settings {
 	}
 	clamp := func(v float64) float64 { return pmax(0.0, pmin(100.0, v)) / 100 }
 
-	s.LookAheadNote = noteDivision(get("LookAheadNote", "eighth"))
-	s.DrumLookAheadNote = noteDivision(get("DrumLookAheadNote", "eighth"))
+	s.LookAheadMs = msChoice(get("LookAheadMs", "300"), 300)
+	s.DrumLookAheadMs = msChoice(get("DrumLookAheadMs", "200"), 200)
 	s.CueRepeats = strings.ToLower(get("CueRepeats", "false")) == "true"
 	s.Mono = strings.ToLower(get("MonoCues", "false")) == "true"
-	s.BeatTicks = strings.ToLower(get("BeatTicks", "true")) == "true"
-	// ModSettings: PlayMode is "repeat" or "hear" (anything else is put back to "repeat"); CallLength
+	// ModSettings: PlayMode is "repeat" or "hear" (anything else is put back to "hear"); CallLength
 	// is "1", "2" or "4" (anything else is put back to "2"). Without CallLengthBars the saved value
 	// counts notes, not bars, and the mod resets it to 2.
-	s.ListenRepeat = get("PlayMode", "repeat") != "hear"
+	s.ListenRepeat = get("PlayMode", "hear") == "repeat"
 	length := get("CallLength", "2")
 	if strings.ToLower(get("CallLengthBars", "false")) != "true" {
 		length = "2"
@@ -116,62 +110,28 @@ func ReadSettings(gameDir string) *Settings {
 	return s
 }
 
-// noteDivision is a Look-ahead setting as 16, 8 or 4; anything else is the default, an eighth note.
-func noteDivision(v string) int {
-	switch v {
-	case "sixteenth":
-		return 16
-	case "quarter":
-		return 4
+// msChoice is a Look-ahead setting in milliseconds, as the mod: one of its choices, else the default.
+func msChoice(v string, def int) int {
+	// Up to 300 ms, as the mod: a longer saved value is 300.
+	switch n, _ := strconv.Atoi(v); {
+	case n > 300:
+		return 300
+	case n == 150 || n == 200 || n == 250 || n == 300:
+		return n
 	}
-	return 8
+	return def
 }
 
-// Lead is how far ahead of a note at song time t its sound plays, in seconds, as the mod's
-// CueLead.Before: the note value measured back from the note along the tempo map, so it follows
-// tempo changes (at 120 beats per minute without a tempo map).
+// Lead is how far ahead of a note its sound plays, in seconds, as the mod's CueLead: the Look-ahead
+// (or Drums Look-ahead) in real time. t is unused; the preview plays at full speed.
 func (s *Settings) Lead(t float64, drums bool) float64 {
-	div := s.division(drums)
-	m := s.Tempo
-	if m == nil || m.Resolution <= 0 || len(m.Tempos) == 0 {
-		return 2.0 / float64(div)
-	}
-	res := float64(m.Resolution)
-	at := m.TickAt(t)
-	if m.Time(at) < t-1e-9 {
-		at++
-	}
-	pos := float64(at) - 4*res/float64(div)
-	var start float64
-	if pos >= 0 {
-		start = m.Time(int(math.Round(pos)))
-	} else {
-		// Before the first tick: carry on at the first tempo.
-		perTick := (m.Time(m.Resolution) - m.Time(0)) / res
-		start = m.Time(0) + pos*perTick
-	}
-	return math.Max(0, m.Time(at)-start)
-}
-
-// LeadText is the look-ahead for the preview's summary: "eighth note".
-func (s *Settings) LeadText(drums bool) string {
-	switch s.division(drums) {
-	case 16:
-		return "sixteenth note"
-	case 4:
-		return "quarter note"
-	}
-	return "eighth note"
-}
-
-// division is the Look-ahead (or Drums Look-ahead) as 16, 8 or 4.
-func (s *Settings) division(drums bool) int {
-	div := s.LookAheadNote
 	if drums {
-		div = s.DrumLookAheadNote
+		return float64(s.DrumLookAheadMs) / 1000
 	}
-	if div != 16 && div != 4 {
-		return 8
-	}
-	return div
+	return float64(s.LookAheadMs) / 1000
+}
+
+// LeadText is the look-ahead for the preview's summary: "300 millisecond".
+func (s *Settings) LeadText(drums bool) string {
+	return strconv.Itoa(int(s.Lead(0, drums)*1000+0.5)) + " millisecond"
 }

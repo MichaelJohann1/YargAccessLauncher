@@ -1,5 +1,13 @@
 # Changelog
 
+12/13/2026 (0.1.11):
+
+- The song preview sounds like YargAccess 0.1.10: every song in the same key, held notes as a soft hiss with no pitch, and no beat ticks.
+- The Preview key list is removed.
+- Preview look-ahead offers the game's Look-ahead setting or 150, 200, 250 or 300 milliseconds. The preview reads your Look-ahead in milliseconds again.
+- The preview starts on Play What You Hear when the game has no Play Style saved.
+- The Documents tab has the YargAccess 0.1.10 changelog.
+
 12/12/2026 (0.1.10):
 
 - The Documents tab has the YargAccess 0.1.9 changelog: improved logging for profiles.

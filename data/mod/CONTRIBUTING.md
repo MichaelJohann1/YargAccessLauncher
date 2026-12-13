@@ -19,6 +19,10 @@ code pasted into Discord or an email. Both projects are under the GNU General Pu
 version 3, and a fork plus a pull request keeps every change public, under that licence, with its
 author and its history attached.
 
+The maintainer decides on each pull request case by case, and has the right to reject or change any
+pull request as they see fit. A change that builds, passes its tests and follows this guide can
+still be turned down, or changed before it is merged.
+
 In the pull request, say what the change does, why, and how you tested it. Say which screen reader
 you used and what you heard: most of this project is about what gets spoken and played, and a
 change that builds cleanly can still sound wrong. If you aren't sure an idea fits, ask in the
