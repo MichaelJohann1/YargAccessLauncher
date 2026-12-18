@@ -41,6 +41,7 @@ The built launcher is one Go program with `prism.dll` beside it in `_internal`. 
 | afero | Apache License 2.0 | https://github.com/spf13/afero |
 | go4.org | Apache License 2.0 | https://github.com/go4org/go4 |
 | govaluate | MIT | https://github.com/Knetic/govaluate |
+| go-meltysynth, by Nobuaki Tanaka, the synth that turns an imported score into audio | MIT | https://github.com/sinshu/go-meltysynth |
 
 The MPL libraries are used unchanged; their source is at the links above.
 
@@ -58,6 +59,7 @@ builds carry none (YARG's licence is on its GitHub page).
 | MelonLoader, by LavaGang | Apache License 2.0 | https://github.com/LavaGang/MelonLoader |
 | Official setlists, YARN setlists, venues | their makers' terms | releases.yarg.in |
 | Charts from Chorus Encore | each charter's terms | https://www.enchor.us |
+| MuseScore_General.sf2, the instrument sounds for imported scores (saved as `general-midi.sf2` in the chart editor's folder) | MIT; based on FluidR3 by Frank Wen and FluidR3Mono by Michael Cowgill, with work by S. Christian Collins, Ethan Winer and Michael Schorsch | https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/ (licence: MuseScore_General_License.md there) |
 
 YARG and its name and logos belong to their owners. The YARG Access launcher is an independent
 launcher for YARG with its accessibility mod and is not made or endorsed by YARC.

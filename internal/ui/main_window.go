@@ -27,14 +27,14 @@ import (
 	"github.com/MichaelJohann1/YargAccessLauncher/internal/yarc"
 )
 
-// Main window: Game, News, DLC, Download songs through Chorus, Documents and Settings tabs.
+// Main window: Game, News, DLC, Download songs through Chorus, Chart editor, Documents and Settings tabs.
 //
 // Keyboard: Ctrl+Tab / Ctrl+Shift+Tab switch tabs. F1 lists shortcuts. F2 repeats the current
 // progress. F3 turns spoken progress on or off. Escape cancels the running download (it never closes
 // the window).
 
 const helpText = "Keyboard shortcuts. Control Tab and Control Shift Tab switch between the Game, News, DLC, " +
-	"Download songs through Chorus, Documents and Settings tabs, saying the name of each. F1 repeats this help. F2 reads the current progress. " +
+	"Download songs through Chorus, Chart editor, Documents and Settings tabs, saying the name of each. F1 repeats this help. F2 reads the current progress. " +
 	"F3 turns spoken progress updates on or off. Escape cancels the running download, or stops a " +
 	"chart preview. " +
 	"Alt F4 closes the launcher."
@@ -75,6 +75,7 @@ type MainWindow struct {
 	news     *NewsPage
 	packs    *PacksPage
 	chorus   *ChorusPage
+	charts   *ChartsPage
 	readme   *ReadmePage
 	settings *SettingsPage
 	gauge    *walk.ProgressBar
@@ -114,9 +115,10 @@ func Run() error {
 	w.news = newNewsPage(w)
 	w.packs = newPacksPage(w)
 	w.chorus = newChorusPage(w)
+	w.charts = newChartsPage(w)
 	w.readme = newReadmePage(w)
 	w.settings = newSettingsPage(w)
-	w.pages = []page{w.game, w.news, w.packs, w.chorus, w.readme, w.settings}
+	w.pages = []page{w.game, w.news, w.packs, w.chorus, w.charts, w.readme, w.settings}
 	tabStripFirst(w.notebook)
 	w.notebook.CurrentIndexChanged().Attach(func() {
 		focusTabStrip(w.notebook)
@@ -420,6 +422,7 @@ func (w *MainWindow) onClosing(canceled *bool, reason walk.CloseReason) {
 	}
 	w.exiting = true
 	w.chorus.StopPreview(true)
+	bass.StopStream()
 }
 
 // OpenFolder opens path in Explorer.

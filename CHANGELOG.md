@@ -1,5 +1,30 @@
 # Changelog
 
+12/18/2026 (0.1.12):
+
+- New: the Chart editor tab, for making charts by ear. Every note is spoken and played with the mod's own sounds. Read the Chart editor help (the button on the tab, Alt+H) before you start: it explains starting a song, naming the audio files, saving and getting the song into YARG, and lists every key.
+  - Existing charts lists the charts you downloaded through Chorus or copied into your song folders. YARG's official setlists and other DLC can't be opened. Enter opens one read only, to move through it and listen. Edit as project (Control+Enter) copies it into a new project, where you can change it and use play mode.
+  - Projects holds your own charts, each one .sng file in the Chart Projects folder next to the launcher. New project, open, rename, duplicate, delete and Add stems. Saving copies the project into the Chorus song folder for YARG and replaces that copy on every save, so the song is never there twice. If another chart with the same name is already in that folder, saving asks whether to replace it.
+  - In the editor, Control+K or the count-in box in Song details (Alt+Enter) puts one or two bars of clicks before a song that starts right away. The chart, loop markers and selection move later, and every stem gets the same silence in front. Undo takes it back, and Control+K or a 0 in Song details removes it.
+  - Audio editing never changes your audio files. The project keeps them as they were and stores the count-in and deleted stems beside them; only the copy saved for YARG has them put in.
+  - Control+O imports a score into the open chart. When the song has audio it asks whether to keep that audio and bring in only the chart, to line it up, or to use the score's sounds. Control+Shift+Delete deletes a stem; undo brings it back, and its file stays in the project.
+  - Chart guitar, bass, rhythm, five-lane keys, four-lane, pro and five-lane drums, pro keys, vocals and harmonies, with star power, solos, sections, hammer-ons, taps, open notes, cymbals, ghost and accent notes, fills, rolls, trills, lyrics and phrases.
+  - Note input: N turns it on, the number row picks the duration, and letter keys enter notes. Positions and lengths are read in beats and percent, like beat 2 50%.
+  - The song's audio is laid out as tracks: change each stem's volume, mute it or solo it while the song plays. Each stem's track is its part, and in play mode a miss mutes the part's stem until the next hit.
+  - Import score on Projects: a MIDI or MusicXML score becomes a whole project. Piano becomes pro keys and keys, voices become vocals and harmonies with their lyrics, and tempo, time signatures and sections come along. Every difficulty is made for you, and the audio is made from the score with free instrument sounds, downloaded once (215 MB), or with built-in sounds that need no download (piano, a soft choir, six guitars, six basses and a drum kit). Guitar and bass parts play on guitar and bass sounds; when the score doesn't say which instrument a part is, its name decides. The first import asks which, with a Don't ask again box; Sounds for imported scores on the Settings tab changes it.
+  - Calibrate timing in the editor settings (F3 in a chart, or Editor settings on the Chart editor tab): press Space on 24 clicks, and play mode takes off the delay it measures, so hits land.
+  - Tap the tempo, change tempo and time signatures, and line the chart up with the audio by ear, with the metronome. M turns the metronome on and off while the song plays, without a skip.
+  - Play mode (P) plays your chart the way the game does and you play along, with the mod's Play Styles: Play What You Hear or Listen and Repeat, Call Length, Cue Repeated Notes and the look-ahead. With Listen and Repeat, Space plays the song the same way. F3 has these settings and the editor's own (metronome, note sounds, speaking stage events). The editor keeps its own settings and doesn't read the ones in the game; it starts on Play What You Hear, Look-ahead 300 and Drums Look-ahead 200.
+  - T and Shift T change the part and keep the difficulty you picked with Alt+D, so Easy guitar goes to Easy bass.
+  - Control+Shift+R makes Hard, Medium and Easy from Expert as a first draft. Control+Shift+A fills in animations, camera cuts and lighting, or adds a stage event at the cursor.
+  - F7 checks the chart for problems. Undo and redo work for every change.
+  - Keyboards, Xbox style guitars, drum kits and gamepads, DualSense and DualShock 4 pads, and MIDI keyboards and drum kits all play in play mode. A MIDI keyboard plays pro keys at each key's own pitch, C3 to C5.
+  - The tab has buttons for the Chorus Encore application guide and the Chorus Encore Discord, for sharing a finished chart. Read the guide before you submit a song; problems with submitting are for the Chorus Encore team, on their Discord.
+- Fixed: installing or updating the mod now copies nvdaControllerClient64.dll into the game folder. The mod package has it, but the launcher skipped it when unpacking, so the mod couldn't tell when NVDA finished speaking. The launcher now says when it is missing, and Repair adds it.
+- New on the Settings tab: an Open folder button next to each folder, to open it in File Explorer.
+- The read me has a section on the chart editor.
+- The Documents tab has the YargAccess 0.1.11 changelog: accessibility presets and Speak Stage Events.
+
 12/13/2026 (0.1.11):
 
 - The song preview sounds like YargAccess 0.1.10: every song in the same key, held notes as a soft hiss with no pitch, and no beat ticks.

@@ -40,9 +40,11 @@ type Config struct {
 	MelonLoaderVer    string `json:"melonloader_version"`
 	SongsDir          string `json:"songs_dir"`
 	AddSongsDirToYarg bool   `json:"add_songs_dir_to_yarg"`
-	ProgressInterval  int    `json:"progress_interval"`
-	NightlyWarned     bool   `json:"nightly_warned"`
-	AnnounceProgress  bool   `json:"announce_progress"`
+	// AddProjectsToYarg copies each saved chart project into the Chorus song folder for YARG.
+	AddProjectsToYarg bool `json:"add_chart_projects_to_yarg"`
+	ProgressInterval  int  `json:"progress_interval"`
+	NightlyWarned     bool `json:"nightly_warned"`
+	AnnounceProgress  bool `json:"announce_progress"`
 	// Language is the culture code YARG starts in (its -lang argument); empty means English.
 	Language string `json:"language"`
 }
@@ -84,6 +86,7 @@ func Default() *Config {
 		ModAssetPattern:   DefaultModAsset,
 		MelonLoaderVer:    "v0.7.2",
 		AddSongsDirToYarg: true,
+		AddProjectsToYarg: true,
 		ProgressInterval:  5,
 		AnnounceProgress:  true,
 	}

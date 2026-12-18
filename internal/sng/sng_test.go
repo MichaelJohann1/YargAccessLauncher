@@ -63,6 +63,36 @@ func makeSng(t *testing.T, path string, names []string, files map[string][]byte,
 	}
 }
 
+// TestBuild writes a package and reads it back with Parse, ReadMetadata and ReadOne.
+func TestBuild(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.sng")
+	big := bytes.Repeat([]byte{1, 2, 3, 250}, 300) // longer than the 256-byte mask
+	err := Write(path, [][2]string{{"name", "Song"}, {"artist", "Band"}},
+		[]Packed{{"notes.mid", []byte("MThd")}, {"song.ogg", big}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Metadata["artist"] != "Band" || !reflect.DeepEqual(f.Names, []string{"notes.mid", "song.ogg"}) {
+		t.Errorf("read %v %v", f.Metadata, f.Names)
+	}
+	if b, _ := f.Read("song.ogg"); !bytes.Equal(b, big) {
+		t.Error("song.ogg differs")
+	}
+	if b, err := ReadOne(path, "SONG.OGG"); err != nil || !bytes.Equal(b, big) {
+		t.Errorf("ReadOne: %v", err)
+	}
+	if m, _ := ReadMetadata(path); m["name"] != "Song" {
+		t.Errorf("metadata %v", m)
+	}
+	if _, err := os.Stat(path + ".saving"); err == nil {
+		t.Error("temporary file left")
+	}
+}
+
 func TestSngRoundTrip(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "a.sng")
 	var big []byte
@@ -104,4 +134,20 @@ func TestDecodeReplace(t *testing.T) {
 	if got := decode([]byte("a\xe2\x82b\xffc")); got != "a�b�c" {
 		t.Fatalf("%q", got)
 	}
+}
+
+func TestReadMetadataMatchesParse(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	files, _ := filepath.Glob(filepath.Join(home, "AppData", "Local", "YARC", "Songs", "*", "*.sng"))
+	for _, p := range files {
+		f, err := Open(p)
+		if err != nil {
+			continue
+		}
+		m, err := ReadMetadata(p)
+		if err != nil || !reflect.DeepEqual(m, f.Metadata) {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	t.Logf("%d packages", len(files))
 }

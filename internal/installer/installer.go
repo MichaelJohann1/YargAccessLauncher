@@ -16,6 +16,7 @@ package installer
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -46,6 +47,33 @@ import (
 )
 
 var SpeechDLLs = []string{"UniversalSpeech.dll", "nvdaControllerClient.dll", "ZDSRAPI.dll"}
+
+// NVDA64DLL is the 64-bit NVDA client the mod loads itself (Core/NvdaSpeech.cs) to know when NVDA
+// stops talking. Mod packages since late 2026 include it; it is needed only by a mod that names it.
+const NVDA64DLL = "nvdaControllerClient64.dll"
+
+// allSpeechDLLs is every speech file a mod package may carry.
+func allSpeechDLLs() []string { return append(append([]string{}, SpeechDLLs...), NVDA64DLL) }
+
+// neededDLLs is the speech files the mod in game needs: the three UniversalSpeech files, plus the
+// 64-bit NVDA client when the installed mod uses it.
+func neededDLLs(game string) []string {
+	need := append([]string{}, SpeechDLLs...)
+	if b, err := os.ReadFile(filepath.Join(game, "Mods", ModDLL)); err == nil && mentions(b, NVDA64DLL) {
+		need = append(need, NVDA64DLL)
+	}
+	return need
+}
+
+// mentions reports whether a .NET assembly holds name, as UTF-16 (a string literal) or ASCII (an
+// import).
+func mentions(b []byte, name string) bool {
+	wide := make([]byte, 0, 2*len(name))
+	for _, c := range []byte(name) {
+		wide = append(wide, c, 0)
+	}
+	return bytes.Contains(b, wide) || bytes.Contains(b, []byte(name))
+}
 
 const (
 	ModDLL           = "YargAccess.dll"
@@ -316,7 +344,7 @@ func readTag(profileDir string) string {
 func (i *Installer) Status() Status {
 	g := i.GameDir()
 	var missing []string
-	for _, d := range SpeechDLLs {
+	for _, d := range neededDLLs(g) {
 		if !isFile(filepath.Join(g, d)) {
 			missing = append(missing, d)
 		}
@@ -486,7 +514,7 @@ func (i *Installer) installGame(rel catalog.Release) error {
 				}
 			}
 		}
-		for _, dll := range SpeechDLLs {
+		for _, dll := range allSpeechDLLs() {
 			if src := filepath.Join(g, dll); isFile(src) {
 				if err := copyFile(src, filepath.Join(staging, dll)); err != nil {
 					return err
@@ -681,7 +709,7 @@ func (i *Installer) InstallMod(target string) (string, error) {
 		return "", err
 	}
 	var missing []string
-	for _, d := range SpeechDLLs {
+	for _, d := range neededDLLs(target) {
 		if !isFile(filepath.Join(target, d)) {
 			missing = append(missing, d)
 		}
@@ -701,7 +729,7 @@ func (i *Installer) InstallMod(target string) (string, error) {
 func InstallModZip(pkg, target string) error {
 	topDirs := map[string]string{"mods": "Mods", "userlibs": "UserLibs", "userdata": "UserData"}
 	speech := map[string]string{}
-	for _, d := range SpeechDLLs {
+	for _, d := range allSpeechDLLs() {
 		speech[strings.ToLower(d)] = d
 	}
 	z, err := zip.OpenReader(pkg)

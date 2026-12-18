@@ -145,3 +145,62 @@ func HasSongFolder(folder string) bool {
 	}
 	return false
 }
+
+// SongFolders is every folder in SongFolders across YARG's settings files, each once.
+func SongFolders() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, path := range SettingsFiles() {
+		data, err := readJSON(path)
+		if err != nil {
+			continue
+		}
+		folders, _ := data.folders()
+		for _, f := range folders {
+			if s, ok := f.(string); ok && s != "" && !seen[norm(s)] {
+				seen[norm(s)] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// RemoveSongFolder takes folder out of SongFolders in every YARG settings file and returns the files
+// changed.
+func RemoveSongFolder(folder string) []string {
+	var changed []string
+	n := norm(folder)
+	for _, path := range SettingsFiles() {
+		data, err := readJSON(path)
+		if err != nil {
+			continue
+		}
+		folders, ok := data.folders()
+		if !ok || !contains(folders, folder) {
+			continue
+		}
+		var keep []any
+		for _, p := range folders {
+			if s, ok := p.(string); ok && norm(s) == n {
+				continue
+			}
+			keep = append(keep, p)
+		}
+		if keep == nil {
+			keep = []any{}
+		}
+		raw, _ := json.Marshal(keep)
+		data.vals["SongFolders"] = raw
+		out, err := data.marshal()
+		if err != nil {
+			continue
+		}
+		tmp := path + ".tmp"
+		if os.WriteFile(tmp, out, 0o644) != nil || os.Rename(tmp, path) != nil {
+			continue
+		}
+		changed = append(changed, path)
+	}
+	return changed
+}

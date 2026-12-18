@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/MichaelJohann1/YargAccessLauncher/internal/chartedit/project"
 	"os"
 	"strings"
 
@@ -27,6 +28,14 @@ type SettingsPage struct {
 	addToYarg   *walk.CheckBox
 	announce    *walk.CheckBox
 	interval    *walk.NumberEdit
+	scoreSounds *walk.ComboBox
+}
+
+// scoreSoundChoices are the Settings drop-down's items, in the order of their stored values.
+var scoreSoundChoices = []struct{ value, text string }{
+	{"", "Ask when the instrument sounds are not downloaded"},
+	{"download", "Instrument sounds, downloaded once (215 megabytes)"},
+	{"builtin", "Built-in sounds, no download"},
 }
 
 func newSettingsPage(w *MainWindow) *SettingsPage {
@@ -81,6 +90,15 @@ func newSettingsPage(w *MainWindow) *SettingsPage {
 	r.Layout().(*walk.BoxLayout).SetStretchFactor(p.interval, 1)
 
 	r = row(tab)
+	var soundNames []string
+	for _, c := range scoreSoundChoices {
+		soundNames = append(soundNames, c.text)
+	}
+	p.scoreSounds = dropDown(r, "Sounds for imported scores:", soundNames)
+	r.Layout().(*walk.BoxLayout).SetStretchFactor(p.scoreSounds, 1)
+	p.loadScoreSounds()
+
+	r = row(tab)
 	button(r, "&Save settings", p.onSave)
 	hspacer(r)
 	r = row(tab)
@@ -109,7 +127,23 @@ func (p *SettingsPage) pathRow(labelText, value string, file bool) *walk.LineEdi
 	r.Layout().(*walk.BoxLayout).SetStretchFactor(e, 1)
 	b := button(r, "Browse...", func() { p.browse(e, labelText, file) })
 	b.Accessibility().SetName("Browse for " + strings.ToLower(trimColon(labelText)))
+	if !file {
+		button(r, "Open folder", func() { p.openFolder(e) })
+	}
 	return e
+}
+
+// openFolder opens a folder row's folder in Explorer; the empty game folder means the new install's.
+func (p *SettingsPage) openFolder(e *walk.LineEdit) {
+	dir := strings.TrimSpace(e.Text())
+	if dir == "" && e == p.gameDir {
+		dir = p.w.cfg.ResolvedGameDir()
+	}
+	if dir == "" {
+		p.w.announce("No folder is set", false)
+		return
+	}
+	p.w.OpenFolder(dir)
 }
 
 func (p *SettingsPage) browse(e *walk.LineEdit, labelText string, file bool) {
@@ -214,6 +248,26 @@ func (p *SettingsPage) onSave() {
 	if i := p.language.CurrentIndex(); i > 0 && i < len(config.Languages) {
 		cfg.Language = config.Languages[i].Code
 	}
+	p.saveScoreSounds()
 	w.ConfigChanged()
 	w.announce("Settings saved.", true)
+}
+
+// loadScoreSounds shows the stored choice of sounds for imported scores.
+func (p *SettingsPage) loadScoreSounds() {
+	p.scoreSounds.SetCurrentIndex(0)
+	for i, c := range scoreSoundChoices {
+		if c.value == project.ReadPrefs().ScoreSounds {
+			p.scoreSounds.SetCurrentIndex(i)
+		}
+	}
+}
+
+// saveScoreSounds keeps the sounds for imported scores with the chart editor's settings.
+func (p *SettingsPage) saveScoreSounds() {
+	prefs := project.ReadPrefs()
+	if i := p.scoreSounds.CurrentIndex(); i >= 0 && i < len(scoreSoundChoices) {
+		prefs.ScoreSounds = scoreSoundChoices[i].value
+	}
+	project.WritePrefs(prefs)
 }

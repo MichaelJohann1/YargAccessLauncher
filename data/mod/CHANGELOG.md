@@ -1,5 +1,18 @@
 # Changelog
 
+12/18/2026 (0.1.11):
+
+- New: Accessibility Preset, the first setting on the YargAccess tab, sets all the sound volumes in one step.
+  - Default: every sound at full volume.
+  - Follow the Music: the same, but the Hit sound is silent, so nothing plays for each note you hit and you follow the song.
+  - One Ear: Default with Mono Sound on.
+  - Karaoke: the vocal sounds at half volume and YARG's own vocals volume at 0, so you sing without the singer. Choosing any other preset brings the singer back to the level it had.
+  - Custom: your own volumes. Changing any volume switches to Custom, and choosing Custom again brings your own volumes back.
+  - Every preset except Custom also turns Cue Repeated Notes on.
+- Cue Repeated Notes now starts on, so every note plays its sound. If you already have it set, you keep your choice.
+- New setting: Speak Stage Events. When a chart has stage events, it says them as they happen: lighting changes, camera shots, effects such as fog, spotlights, the crowd singing along, and what each band member is doing, for example "Lighting: chorus" or "Guitarist: solo". It is off at first, because it talks over the note sounds, and it stays quiet when Speech During Songs is Off. It follows practice loops, slowed songs and jumps in a song.
+- The Settings tutorial has two new pages, Accessibility Preset and Stage events, and its page on repeated notes now says Cue Repeated Notes starts on.
+
 12/13/2026 (0.1.10):
 
 - Every song now plays its note sounds in the same key, so the sounds are easy to follow from song to song. The mod no longer works out each song's key or changes key with it.

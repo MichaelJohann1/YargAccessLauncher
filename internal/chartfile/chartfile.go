@@ -1,7 +1,7 @@
 // Package chartfile reads the five-fret, drums and pro keys parts of a chart (notes.chart or
 // notes.mid) for the sound preview.
 //
-// It follows YARG.Core (its Moonscraper readers) where it matters for how a note sounds:
+// It follows YARG.Core (its chart readers) where it matters for how a note sounds:
 //   - natural HOPO: a single note, not the same fret as the note before (or that note was a chord),
 //     no further than the HOPO threshold after it. The threshold is a third of a beat: plus 1 tick in
 //     a .mid, plus resolution / 192 in a .chart, or song.ini's hopo_frequency / eighthnote_hopo.
@@ -413,7 +413,7 @@ func (c *Chart) Notes(part, difficulty string) []*Note {
 	return notes
 }
 
-// hopoThreshold follows YARG.Core IniSubEntry, then the Moonscraper readers.
+// hopoThreshold follows YARG.Core IniSubEntry, then its chart readers.
 func hopoThreshold(resolution int, ini map[string]string, isMidi bool) int {
 	v, present := ini["hopo_frequency"]
 	if freq, ok := pyInt(v, present); ok && freq > 0 {

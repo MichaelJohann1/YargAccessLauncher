@@ -32,12 +32,12 @@ func modZip(t *testing.T, path string, entries []string) {
 
 func TestModZipLayouts(t *testing.T) {
 	var prefixed []string
-	for _, d := range SpeechDLLs {
+	for _, d := range allSpeechDLLs() {
 		prefixed = append(prefixed, "pkg/"+d)
 	}
 	for _, entries := range [][]string{
-		append([]string{"Mods/YargAccess.dll"}, SpeechDLLs...),
-		append([]string{"YargAccess.dll"}, SpeechDLLs...),
+		append([]string{"Mods/YargAccess.dll"}, allSpeechDLLs()...),
+		append([]string{"YargAccess.dll"}, allSpeechDLLs()...),
 		append([]string{"pkg/Mods/YargAccess.dll"}, prefixed...),
 	} {
 		dir := t.TempDir()
@@ -54,7 +54,7 @@ func TestModZipLayouts(t *testing.T) {
 		if !isFile(filepath.Join(game, "Mods", "YargAccess.dll")) {
 			t.Fatalf("%v: no mod", entries)
 		}
-		for _, d := range SpeechDLLs {
+		for _, d := range allSpeechDLLs() {
 			if !isFile(filepath.Join(game, d)) {
 				t.Fatalf("%v: no %s", entries, d)
 			}
@@ -203,5 +203,24 @@ func TestUninstallRemovesPlayerDataAndChorusSongs(t *testing.T) {
 	}
 	if !strings.Contains(msg, "1 song downloaded through Chorus removed") {
 		t.Fatal(msg)
+	}
+}
+
+// TestNVDA64Needed: the 64-bit NVDA client is required only when the installed mod names it.
+func TestNVDA64Needed(t *testing.T) {
+	game := t.TempDir()
+	os.MkdirAll(filepath.Join(game, "Mods"), 0o755)
+	mod := filepath.Join(game, "Mods", ModDLL)
+	os.WriteFile(mod, []byte("old mod"), 0o644)
+	if n := neededDLLs(game); len(n) != len(SpeechDLLs) {
+		t.Fatalf("old mod needs %v", n)
+	}
+	var wide []byte
+	for _, c := range []byte(NVDA64DLL) {
+		wide = append(wide, c, 0)
+	}
+	os.WriteFile(mod, append([]byte("new mod "), wide...), 0o644)
+	if n := neededDLLs(game); len(n) != len(SpeechDLLs)+1 || n[len(n)-1] != NVDA64DLL {
+		t.Fatalf("new mod needs %v", n)
 	}
 }

@@ -16,7 +16,7 @@ covers both. The mod's code is in `MichaelJohann1/YargAccess` and the launcher's
 2. Run `YargAccessLauncher.exe`. It talks through your screen reader.
 3. On the Game tab, choose Install or update YARG and the accessibility mod, then Play YARG.
 
-The launcher has six tabs. Control+Tab and Control+Shift+Tab move between them, and the launcher
+The launcher has seven tabs. Control+Tab and Control+Shift+Tab move between them, and the launcher
 says the name of each tab as you get there.
 
 - Game: choose the Stable or Nightly build of YARG, then install, update or play it. Use Stable.
@@ -27,6 +27,8 @@ says the name of each tab as you get there.
 - DLC: YARG's official setlists and venues. Install, update or delete them here.
 - Download songs through Chorus: search or browse Chorus Encore for charts, hear a preview played
   with the mod's note sounds, and download a chart into your songs folder.
+- Chart editor: make your own charts by ear, or open charts you downloaded or copied in. See The
+  chart editor below.
 - Documents: this read me, the changelogs, the contributing guide and the licences.
 - Settings: your folders, which YARG install to manage, the language YARG starts in, where the mod
   is downloaded from, and whether download progress is spoken.
@@ -82,9 +84,42 @@ The launcher can get them for you. The DLC tab has YARG's official setlists, and
 songs through Chorus tab finds single charts made by the community. If YARG was open while you
 downloaded, choose Scan Songs on the Songs tab of YARG's Settings, or restart the game.
 
-Songs you already have, from Clone Hero or anywhere else, go in a song folder you add in YARG's
+Songs you already have go in a song folder you add in YARG's
 Settings. The Getting Started tutorial in the game explains adding, scanning and removing
 folders, and how that differs from what the launcher does.
+
+## The chart editor
+
+The launcher's Chart editor tab lets you chart songs without seeing a highway. Every note is
+spoken and played with the mod's own sounds.
+
+- Existing charts lists the charts you downloaded through Chorus or copied into your song folders. YARG's official setlists and other DLC can't be opened. Open one to move through it and listen, or copy it into a
+  project to change it.
+- Projects holds the songs you're charting. Each one is a single `.sng` file in the
+  `Chart Projects` folder next to the launcher. Saving copies it into the Chorus song folder
+  for YARG, replacing the copy from the last save. If another chart with the same name is
+  already in that folder, saving asks whether to replace it.
+- You can chart guitar, bass, rhythm, keys, drums, pro keys, vocals and harmonies. You can also
+  tap the tempo, play along with your chart in play mode with the mod's Play Styles, and make the
+  easier difficulties from Expert. If hits in play mode land late, Calibrate timing in the
+  editor settings (F3) measures your delay and takes it off.
+- Import score turns a MIDI or MusicXML file into a project, with audio made from the score:
+  either instrument sounds downloaded once (215 MB) or built-in sounds (piano, choir, guitars,
+  basses and drums) that need no download.
+  In the editor, Control+O imports a score into the open chart. If the song already has audio,
+  you choose between keeping it, to line the chart up with it, and using the score's sounds.
+- Control+K, or Song details (Alt+Enter), adds one or two bars of count-in or removes it, and
+  Control+Shift+Delete deletes a stem. Undo takes both back. Your audio files are never changed:
+  only the copy saved for YARG has the count-in put in and the deleted stems left out.
+- Keyboards, guitars, drum kits, gamepads and MIDI keyboards and drum kits all work.
+
+**Read the help first.** The Chart editor help button on the Chart editor tab (Alt+H) explains
+how to start a song, which names your audio files need, how to save and get the song into YARG,
+and lists every key. In the editor itself, F1 lists the keys for the part you're on.
+
+The same tab has buttons for the Chorus Encore application guide and the Chorus Encore Discord,
+for sharing a finished chart. Read the guide before you submit a song. Chorus is run by its own
+team, so ask them on their Discord about problems with submitting.
 
 ## The tutorials in the game
 

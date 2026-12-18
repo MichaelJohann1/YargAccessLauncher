@@ -15,7 +15,10 @@ $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) { throw "go-winres failed ($code)" }
 
-if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+# The user's chart projects live in dist\YargAccessLauncher\Chart Projects: keep them, clear the rest.
+if (Test-Path $out) {
+    Get-ChildItem -Force $out | Where-Object { $_.Name -ne "Chart Projects" } | Remove-Item -Recurse -Force
+}
 New-Item -ItemType Directory -Force "$out\_internal" | Out-Null
 go build -trimpath -ldflags "-s -w -H windowsgui" -o "$out\YargAccessLauncher.exe" .\cmd\YargAccessLauncher
 if ($LASTEXITCODE -ne 0) { throw "go build failed ($LASTEXITCODE)" }
@@ -25,5 +28,11 @@ if ($LASTEXITCODE -ne 0) { throw "README.html failed ($LASTEXITCODE)" }
 
 $zip = "dist\YargAccessLauncher-$version.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
-Compress-Archive -Path $out -DestinationPath $zip
+# Zip a copy without Chart Projects, so a release never carries anyone's projects.
+$stage = "dist\zipstage"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Force "$stage\YargAccessLauncher" | Out-Null
+Get-ChildItem -Force $out | Where-Object { $_.Name -ne "Chart Projects" } | Copy-Item -Destination "$stage\YargAccessLauncher" -Recurse
+Compress-Archive -Path "$stage\YargAccessLauncher" -DestinationPath $zip
+Remove-Item -Recurse -Force $stage
 Write-Host "Built $out\YargAccessLauncher.exe and $zip"
