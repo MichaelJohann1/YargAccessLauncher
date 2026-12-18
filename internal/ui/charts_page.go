@@ -91,7 +91,7 @@ func newChartsPage(w *MainWindow) *ChartsPage {
 	tab := w.newPage("Chart editor")
 
 	r := row(tab)
-	button(r, "Chart editor &help", func() { detailsDialog(w, "Chart editor help", chartHelpText()) })
+	button(r, "Chart editor &help", func() { showChartHelp(w) })
 	button(r, "Editor &settings", func() { editorSettingsDialog(w, w.cfg.ResolvedGameDir()) })
 	button(r, "Chorus Encore application &guide", func() { openURL(chorusGuideURL) })
 	button(r, "Chorus Encore &Discord", func() { openURL(chorusDiscordURL) })

@@ -1,5 +1,9 @@
 # Changelog
 
+12/18/2026 (0.1.13):
+
+- The Chart editor help opens as a web page in its own window, like the Documents tab. Each topic has a heading and the steps, stem names, settings and keys are lists, so a screen reader moves through it by heading (H) and by list (L). The keys are grouped under a heading for each kind of key and each part. Escape closes it, and Open in browser shows it in your web browser. Without Edge WebView2 it shows as text, as before.
+
 12/18/2026 (0.1.12):
 
 - New: the Chart editor tab, for making charts by ear. Every note is spoken and played with the mod's own sounds. Read the Chart editor help (the button on the tab, Alt+H) before you start: it explains starting a song, naming the audio files, saving and getting the song into YARG, and lists every key.
