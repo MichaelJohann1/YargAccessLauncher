@@ -10,7 +10,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MichaelJohann1/YargAccessLauncher/internal/chartedit/rbcon"
 	"github.com/MichaelJohann1/YargAccessLauncher/internal/chartedit/song"
+	"github.com/MichaelJohann1/YargAccessLauncher/internal/chartfile"
 	"github.com/MichaelJohann1/YargAccessLauncher/internal/sng"
 )
 
@@ -22,10 +24,28 @@ var (
 
 // Entry is one chart in the list.
 type Entry struct {
-	Path                  string // the song folder, or the .sng file
+	Path                  string // the song folder, the .sng file, or the Rock Band CON file
 	Sng                   bool
 	Name, Artist, Charter string
 	Parts                 []string
+	RB                    *RBRef // a Rock Band song; nil for the rest
+}
+
+// RBRef is where a Rock Band song is: in a packed CON file, or in an extracted folder with a
+// songs.dta, and which song of that songs.dta it is.
+type RBRef struct {
+	CON   string // the CON file, or "" for an extracted folder
+	Root  string // the folder with songs.dta (extracted songs)
+	Node  string // the song's node name in songs.dta
+	Index int    // its place in songs.dta
+}
+
+// Folder is the folder the chart is in (the folder that holds a .sng or CON file).
+func (e Entry) Folder() string {
+	if e.Sng || (e.RB != nil && e.RB.CON != "") {
+		return filepath.Dir(e.Path)
+	}
+	return e.Path
 }
 
 // PartsText is the parts as a list for speech.
@@ -66,7 +86,9 @@ func iniMap(path string) map[string]string {
 }
 
 // Scan lists every chart under the folders (recursively), sorted by name then artist. A folder is a
-// song when it has notes.mid or notes.chart. The official setlist (.yargsong) isn't listed.
+// song when it has notes.mid or notes.chart. Rock Band songs are listed one per songs.dta song, from
+// packed CON files (any name) and extracted folders with a songs.dta. The official setlist (.yargsong),
+// pro upgrades and song updates aren't listed.
 func Scan(folders []string) []Entry {
 	var out []Entry
 	seen := map[string]bool{}
@@ -84,14 +106,29 @@ func Scan(folders []string) []Entry {
 			}
 			seen[key] = true
 			if d.IsDir() {
+				switch strings.ToLower(d.Name()) {
+				case "songs_updates", "songs_upgrades":
+					return filepath.SkipDir
+				}
 				if chartFile(p) != "" {
 					out = append(out, entryFromIni(p, false, iniMap(filepath.Join(p, "song.ini"))))
 				}
+				if dta, err := os.ReadFile(filepath.Join(p, "songs.dta")); err == nil {
+					out = append(out, rbEntries(dta, "", p)...)
+				}
 				return nil
 			}
-			if strings.EqualFold(filepath.Ext(p), ".sng") {
+			ext := strings.ToLower(filepath.Ext(p))
+			switch {
+			case ext == ".sng":
 				if meta, err := sng.ReadMetadata(p); err == nil {
 					out = append(out, entryFromIni(p, true, meta))
+				}
+			case !notCON[ext] && rbcon.IsCON(p):
+				if con, err := rbcon.OpenCON(p); err == nil {
+					if dta, err := con.ReadFile("songs/songs.dta"); err == nil && dta != nil {
+						out = append(out, rbEntries(dta, p, "")...)
+					}
 				}
 			}
 			return nil
@@ -104,6 +141,27 @@ func Scan(folders []string) []Entry {
 		}
 		return strings.ToLower(out[i].Artist) < strings.ToLower(out[j].Artist)
 	})
+	return out
+}
+
+// notCON is file types that are never CON files, so the scan doesn't open them to look.
+var notCON = map[string]bool{".mid": true, ".midi": true, ".chart": true, ".ini": true, ".png": true, ".jpg": true,
+	".jpeg": true, ".ogg": true, ".opus": true, ".mp3": true, ".wav": true, ".flac": true, ".mogg": true,
+	".dta": true, ".txt": true, ".yargsong": true, ".mp4": true, ".webm": true, ".json": true, ".xml": true,
+	".png_xbox": true, ".png_ps3": true, ".milo_xbox": true, ".exe": true, ".dll": true, ".pdf": true}
+
+// rbEntries is a songs.dta's songs as list entries (con is the CON file, or root the extracted folder).
+func rbEntries(dta []byte, con, root string) []Entry {
+	var out []Entry
+	for i, s := range rbcon.ReadSongs(dta) {
+		path := con
+		if con == "" {
+			path = filepath.Join(root, s.SubName())
+		}
+		e := entryFromIni(path, false, s.Ini().Map())
+		e.RB = &RBRef{CON: con, Root: root, Node: s.Node, Index: i}
+		out = append(out, e)
+	}
 	return out
 }
 
@@ -135,14 +193,103 @@ type Loaded struct {
 	FromChart bool
 	// Edits is a project's audio edits; deleted stems are already left out of Audio.
 	Edits Edits
+	// Mogg is a Rock Band song's audio, which is one multichannel file split into stems.
+	Mogg *Mogg
+	// Art is a Rock Band song's album art as a PNG, or nil.
+	Art []byte
+}
+
+// Mogg is a Rock Band song's audio: the Ogg Vorbis data (nil when it can't be played) and how its
+// channels make stems. Encrypted says the audio is encrypted, so the chart opens without it.
+type Mogg struct {
+	Ogg       []byte
+	Stems     []rbcon.Stem
+	Encrypted bool
+}
+
+// NoAudio is what to tell the user when a Rock Band song opens without its audio, or "".
+func (m *Mogg) NoAudio() string {
+	switch {
+	case m == nil || m.Ogg != nil:
+		return ""
+	case m.Encrypted:
+		return "This song's audio is encrypted, so it opens without audio."
+	}
+	return "This song's audio could not be read, so it opens without audio."
 }
 
 // Open reads a chart and its audio.
 func Open(e Entry) (*Loaded, error) {
+	if e.RB != nil {
+		return openRB(e)
+	}
 	if e.Sng {
 		return openSng(e.Path)
 	}
 	return OpenFolder(e.Path)
+}
+
+// openRB reads a Rock Band song: its MIDI, its song details from songs.dta, its mogg (when it isn't
+// encrypted) and its album art.
+func openRB(e Entry) (*Loaded, error) {
+	var con *rbcon.CON
+	var dta []byte
+	var err error
+	if e.RB.CON != "" {
+		if con, err = rbcon.OpenCON(e.RB.CON); err != nil {
+			return nil, err
+		}
+		dta, err = con.ReadFile("songs/songs.dta")
+	} else {
+		dta, err = os.ReadFile(filepath.Join(e.RB.Root, "songs.dta"))
+	}
+	if err != nil {
+		return nil, err
+	}
+	songs := rbcon.ReadSongs(dta)
+	var s *rbcon.Song
+	if e.RB.Index < len(songs) && songs[e.RB.Index].Node == e.RB.Node {
+		s = &songs[e.RB.Index]
+	} else {
+		for i := range songs {
+			if songs[i].Node == e.RB.Node {
+				s = &songs[i]
+				break
+			}
+		}
+	}
+	if s == nil {
+		return nil, errors.New("The song is no longer in its songs.dta.")
+	}
+	sub := s.SubName()
+	read := func(name string) []byte {
+		var b []byte
+		if con != nil {
+			b, _ = con.ReadFile(name)
+		} else {
+			b, _ = os.ReadFile(filepath.Join(e.RB.Root, filepath.FromSlash(strings.TrimPrefix(name, "songs/"))))
+		}
+		return b
+	}
+	base := s.Location
+	if con == nil {
+		base = "songs/" + sub + "/" + sub
+	}
+	mid := read(base + ".mid")
+	if mid == nil {
+		return nil, errors.New("The song's MIDI file was not found.")
+	}
+	l := &Loaded{Mogg: &Mogg{Stems: s.Stems()}}
+	if mogg := read(base + ".mogg"); mogg != nil {
+		ogg, err := rbcon.MoggOgg(mogg)
+		l.Mogg.Ogg, l.Mogg.Encrypted = ogg, errors.Is(err, rbcon.ErrEncrypted)
+	}
+	l.Art = rbcon.ArtPNG(read("songs/" + sub + "/gen/" + sub + "_keep.png_xbox"))
+	l.Song, err = song.ReadMidi(mid, s.Ini())
+	if err != nil {
+		return nil, err
+	}
+	return l, nil
 }
 
 func readSong(mid, chart []byte, ini *song.Ini) (*song.Song, bool, error) {
@@ -151,7 +298,7 @@ func readSong(mid, chart []byte, ini *song.Ini) (*song.Song, bool, error) {
 		return s, false, err
 	}
 	if chart != nil {
-		return song.ReadChart(string(chart), ini), true, nil
+		return song.ReadChart(chartfile.DecodeChart(chart), ini), true, nil
 	}
 	return nil, false, errors.New("The song has no notes.mid or notes.chart.")
 }

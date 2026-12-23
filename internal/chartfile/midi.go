@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -180,6 +181,55 @@ func rangesVel(events []midiEvent, note int) ([]tickRange, []int) {
 	return out, vel
 }
 
+// forceMark is a held force marker as YARG reads it: from its note-on to
+// one tick before its note-off, or just its start when it has no length.
+type forceMark struct {
+	tickRange
+	note int
+}
+
+// forceMarks is the held ranges of the given notes, in note-off order.
+func forceMarks(events []midiEvent, notes ...int) []forceMark {
+	var out []forceMark
+	start := map[int]int{}
+	for _, e := range events {
+		if e.kind != evOn && e.kind != evOff {
+			continue
+		}
+		if !slices.Contains(notes, e.a) {
+			continue
+		}
+		s, held := start[e.a]
+		if e.kind == evOn && !held {
+			start[e.a] = e.tick
+		} else if e.kind == evOff && held {
+			end := e.tick
+			if end > s {
+				end--
+			}
+			out = append(out, forceMark{tickRange{s, end}, e.a})
+			delete(start, e.a)
+		}
+	}
+	return out
+}
+
+// inHeld is whether tick is in one of the ranges as YARG reads a force
+// marker: up to one tick before the end, and a zero-length range covers
+// its start.
+func inHeld(rs []tickRange, tick int) bool {
+	for _, r := range rs {
+		end := r.b
+		if end > r.a {
+			end--
+		}
+		if r.a <= tick && tick <= end {
+			return true
+		}
+	}
+	return false
+}
+
 func in(rs []tickRange, tick int) bool {
 	for _, r := range rs {
 		if r.a <= tick && tick < r.b {
@@ -213,7 +263,7 @@ func ReadMidi(data []byte, ini map[string]string) (*Chart, error) {
 	chart := newChart(tempo, true, hopoThreshold(division, ini, true))
 	v, present := ini["sustain_cutoff_threshold"]
 	cutoff, ok := pyInt(v, present)
-	if !ok {
+	if !ok || cutoff < 0 {
 		cutoff = floorDiv(division, 3)
 	}
 	byName := map[string][]midiEvent{}
@@ -261,19 +311,26 @@ func ReadMidi(data []byte, ini map[string]string) (*Chart, error) {
 				continue
 			}
 			forced := map[int]string{}
-			hopoR, strumR := ranges(events, base+5), ranges(events, base+6)
-			taps := append(append([]tickRange{}, tapsAll...), sysexRanges(events, diff, 4)...)
-			for _, n := range groups {
-				switch {
-				case in(taps, n.Tick):
-					forced[n.Tick] = TAP
-				case in(hopoR, n.Tick):
-					forced[n.Tick] = "hopo"
-				case in(strumR, n.Tick):
-					forced[n.Tick] = "strum"
+			sysTaps := sysexRanges(events, diff, 4)
+			// As YARG's MidReader: HOPO and strum markers apply in note-off
+			// order and the last one wins; a tap always wins.
+			for _, m := range forceMarks(events, base+5, base+6) {
+				kind := "hopo"
+				if m.note == base+6 {
+					kind = "strum"
+				}
+				for _, n := range groups {
+					if m.a <= n.Tick && n.Tick <= m.b {
+						forced[n.Tick] = kind
+					}
 				}
 			}
-			classify(groups, chart.HopoThreshold, forced)
+			for _, n := range groups {
+				if in(sysTaps, n.Tick) || inHeld(tapsAll, n.Tick) {
+					forced[n.Tick] = TAP
+				}
+			}
+			classify(groups, chart.HopoThreshold, forced, true)
 			markNotes(groups, stars)
 			if chart.notes[part] == nil {
 				chart.notes[part] = map[string][]*Note{}

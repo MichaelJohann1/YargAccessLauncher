@@ -283,17 +283,29 @@ func (p *ChartsPage) editAsProject() {
 		return
 	}
 	entry := *e
+	gameDir := p.w.cfg.ResolvedGameDir()
+	type imported struct{ file, note string }
 	p.w.RunTask("Copying "+entry.Name+" to Projects", func(inst *installer.Installer) (any, error) {
-		return project.Import(entry)
+		decode := func(m *library.Mogg) ([][]int16, []string, error) {
+			inst.R.Stage("Splitting the song's audio into stems")
+			pcms, names, err := decodeMogg(gameDir, m, false)
+			var out [][]int16
+			for _, pcm := range pcms {
+				out = append(out, pcm.Samples)
+			}
+			return out, names, err
+		}
+		file, note, err := project.ImportWith(entry, decode, bass.Rate)
+		return imported{file, note}, err
 	}, func(result any) {
-		dir, ok := result.(string)
-		if !ok || dir == "" {
+		r, ok := result.(imported)
+		if !ok || r.file == "" {
 			return
 		}
 		p.w.Synchronize(func() {
 			p.selectSub(1)
-			p.projects.refresh(dir)
-			p.openProject(dir, entry.Name)
+			p.projects.refresh(r.file)
+			p.openProjectSaying(r.file, entry.Name, r.note)
 		})
 	})
 }

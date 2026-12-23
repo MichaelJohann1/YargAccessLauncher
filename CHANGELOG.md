@@ -1,5 +1,11 @@
 # Changelog
 
+12/23/2026 (0.1.14):
+
+- New: the Chart editor lists Rock Band songs, both packed CON files and extracted folders with a songs.dta. Opening one splits its audio into stems (drums, bass, guitar, keys, vocals and the rest of the song), and Edit as project saves them with a song.ini made from the song's details. Songs with encrypted audio open without audio, and the editor says so.
+- Fixed: a chart made as a .chart file plays the same in YARG after the Chart editor saves it. Some notes played as hammer-ons in the original turned into strums, short sustains were cut, a cymbal on Expert could become a tom because of an easier difficulty, a drum chart without cymbals became a pro drums chart, and the song name, artist and other details written only in the .chart were lost. Lyrics in a .chart are now kept too, so YARG still shows them. The song.ini setting hopofreq and .chart files saved as UTF-16 are now read too, by the editor and the song preview.
+- Fixed: when a guitar note is under both a forced hammer-on marker and a forced strum marker, the song preview now plays it as YARG does: the marker that ends last wins. A forcing marker with no length now counts for the note at its start.
+
 12/18/2026 (0.1.13):
 
 - The Chart editor help opens as a web page in its own window, like the Documents tab. Each topic has a heading and the steps, stem names, settings and keys are lists, so a screen reader moves through it by heading (H) and by list (L). The keys are grouped under a heading for each kind of key and each part. Escape closes it, and Open in browser shows it in your web browser. Without Edge WebView2 it shows as text, as before.

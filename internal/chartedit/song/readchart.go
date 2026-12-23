@@ -3,6 +3,7 @@ package song
 import (
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,8 +49,9 @@ func ReadChart(text string, ini *Ini) *Song {
 			continue
 		}
 		if name == "Song" {
-			if k, v, ok := strings.Cut(line, "="); ok && strings.EqualFold(strings.TrimSpace(k), "Resolution") {
-				sections["Song"] = append(sections["Song"], chartEntry{args: []string{strings.Trim(strings.TrimSpace(v), `"`)}})
+			if k, v, ok := strings.Cut(line, "="); ok {
+				sections["Song"] = append(sections["Song"], chartEntry{kind: strings.TrimSpace(k),
+					args: []string{strings.Trim(strings.TrimSpace(v), `"`)}})
 			}
 			continue
 		}
@@ -67,9 +69,12 @@ func ReadChart(text string, ini *Ini) *Song {
 		sections[name] = append(sections[name], e)
 	}
 	s := &Song{Res: 192, Five: map[string]*FiveTrack{}, Vocals: map[string]*VocalTrack{}, Ini: ini}
-	if r := sections["Song"]; len(r) > 0 {
-		if v, err := strconv.Atoi(r[0].args[0]); err == nil && v > 0 {
-			s.Res = v
+	for _, e := range sections["Song"] {
+		if strings.EqualFold(e.kind, "Resolution") {
+			if v, err := strconv.Atoi(e.args[0]); err == nil && v > 0 {
+				s.Res = v
+			}
+			break
 		}
 	}
 	for _, e := range sections["SyncTrack"] {
@@ -87,6 +92,7 @@ func ReadChart(text string, ini *Ini) *Song {
 		}
 	}
 	s.normalizeTempo()
+	var lyrics []chartEntry
 	for _, e := range sections["Events"] {
 		if e.kind != "E" {
 			continue
@@ -94,7 +100,8 @@ func ReadChart(text string, ini *Ini) *Song {
 		t := strings.TrimSpace(e.args[0])
 		t = strings.TrimSuffix(strings.TrimPrefix(t, "["), "]")
 		if strings.HasPrefix(t, "lyric ") || t == "phrase_start" || t == "phrase_end" {
-			continue // .chart vocals; the editor doesn't convert them
+			lyrics = append(lyrics, chartEntry{tick: e.tick, kind: t})
+			continue
 		}
 		s.Events = append(s.Events, textEvent(e.tick, "["+t+"]"))
 	}
@@ -114,7 +121,7 @@ func ReadChart(text string, ini *Ini) *Song {
 				}
 			}
 			var ph []Span
-			tr.Diffs[d], ph = chartFive(lines, threshold)
+			tr.Diffs[d], ph = chartFive(lines, threshold, MidHopoThreshold(s.Res, ini))
 			if len(ph) > 0 {
 				phrases = ph // the hardest difficulty with phrases wins
 			}
@@ -125,20 +132,159 @@ func ReadChart(text string, ini *Ini) *Song {
 		}
 	}
 	s.Drums = chartDrumsTrack(sections, ini)
+	if v := chartLyrics(lyrics, sections, s.Res); v != nil {
+		s.Vocals["vocals"] = v
+	}
+	if len(s.Five) > 0 {
+		// A .chart keeps every sustain; a MIDI without this cuts those under a third of a beat. MIDI
+		// stores a note without a sustain as 1 tick, and YARG cuts only what is shorter than this, so
+		// anything under 2 would turn every such note into a tiny sustain.
+		if v, err := strconv.Atoi(strings.TrimSpace(ini.Get("sustain_cutoff_threshold"))); err != nil || v < 2 {
+			ini.Set("sustain_cutoff_threshold", "2")
+		}
+	}
+	chartMeta(sections["Song"], ini)
 	return s
+}
+
+// chartLyrics turns a .chart's lyrics into PART VOCALS with no sung notes: each lyric a lyric event,
+// each line a phrase (note 105). YARG reads both through the same lyric code, so the saved song shows
+// the same lines; like the .chart, it has no vocals part to play. A line still open at the end runs
+// to a beat after the last note, as YARG closes it.
+func chartLyrics(lines []chartEntry, sections map[string][]chartEntry, res int) *VocalTrack {
+	tr := &VocalTrack{Name: "PART VOCALS"}
+	has := false
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].tick < lines[j].tick })
+	open := -1
+	closeAt := func(t int) {
+		if open >= 0 {
+			tr.Spans = append(tr.Spans, Span{open, max(t, open+1), NotePhrase, gemVelocity, 0})
+			open = -1
+		}
+	}
+	for i := 0; i < len(lines); {
+		t := lines[i].tick
+		start, end := false, false
+		for ; i < len(lines) && lines[i].tick == t; i++ {
+			switch k := lines[i].kind; k {
+			case "phrase_start":
+				start = true
+			case "phrase_end":
+				end = true
+			default:
+				if l := strings.TrimPrefix(k, "lyric "); strings.TrimSpace(l) != "" {
+					tr.Events = append(tr.Events, Event{Tick: t, Status: 0xFF, Meta: 0x05, Data: []byte(l)})
+					has = true
+				}
+			}
+		}
+		if start || end {
+			closeAt(t)
+		}
+		if start {
+			open = t
+		}
+	}
+	if open >= 0 {
+		last := 0
+		for name, es := range sections {
+			if name == "Song" {
+				continue
+			}
+			for _, e := range es {
+				last = max(last, e.tick)
+			}
+		}
+		closeAt(last + res + 1)
+	}
+	if !has {
+		return nil
+	}
+	return tr
+}
+
+// chartMeta copies the song details a .chart's [Song] section holds into song.ini where song.ini
+// doesn't have them, as YARG reads them from a .chart (song.ini wins).
+func chartMeta(lines []chartEntry, ini *Ini) {
+	for _, e := range lines {
+		v := strings.TrimSpace(e.args[0])
+		if v == "" {
+			continue
+		}
+		f, numErr := strconv.ParseFloat(v, 64)
+		missing := func(keys ...string) bool {
+			for _, k := range keys {
+				if strings.TrimSpace(ini.Get(k)) != "" {
+					return false
+				}
+			}
+			return true
+		}
+		switch e.kind {
+		case "Name", "Artist", "Album", "Genre":
+			if k := strings.ToLower(e.kind); missing(k) {
+				ini.Set(k, v)
+			}
+		case "Charter":
+			if missing("charter", "frets") {
+				ini.Set("charter", v)
+			}
+		case "Year":
+			v = strings.TrimSpace(strings.TrimPrefix(v, ","))
+			if v != "" && missing("year") {
+				ini.Set("year", v)
+			}
+		case "Difficulty":
+			if _, err := strconv.Atoi(v); err == nil && missing("diff_band") {
+				ini.Set("diff_band", v)
+			}
+		case "Offset":
+			if numErr == nil && f != 0 && (missing("delay") || strings.TrimSpace(ini.Get("delay")) == "0") {
+				ini.Set("delay", strconv.Itoa(int(f*1000)))
+			}
+		case "PreviewStart", "PreviewEnd":
+			k := "preview_start_time"
+			if e.kind == "PreviewEnd" {
+				k = "preview_end_time"
+			}
+			if numErr == nil && f > 0 && missing(k) {
+				ini.Set(k, strconv.Itoa(int(f*1000)))
+			}
+		}
+	}
 }
 
 // ChartHopoThreshold is the natural HOPO distance in a .chart, as YARG.Core's IniSubEntry and its
 // .chart reader.
 func ChartHopoThreshold(res int, ini *Ini) int {
+	t, set := hopoSetting(res, ini)
+	if set {
+		return t
+	}
+	return t + res/192
+}
+
+// MidHopoThreshold is the natural HOPO distance in a MIDI with this song.ini, as YARG's MIDI reader:
+// one tick more than the setting.
+func MidHopoThreshold(res int, ini *Ini) int {
+	t, _ := hopoSetting(res, ini)
+	return t + 1
+}
+
+// hopoSetting is IniSubEntry's HOPO threshold: hopo_frequency (set true), else eighthnote_hopo, else
+// hopofreq 0..5, else a third of a beat.
+func hopoSetting(res int, ini *Ini) (int, bool) {
 	if f, err := strconv.Atoi(strings.TrimSpace(ini.Get("hopo_frequency"))); err == nil && f > 0 {
-		return f
+		return f, true
 	}
-	div := 3
-	if e := strings.ToLower(strings.TrimSpace(ini.Get("eighthnote_hopo"))); e == "1" || e == "true" {
-		div = 2
+	if ini.Has("eighthnote_hopo") {
+		if e := strings.ToLower(strings.TrimSpace(ini.Get("eighthnote_hopo"))); e == "1" || e == "true" {
+			return res / 2, false
+		}
+	} else if f, err := strconv.Atoi(strings.TrimSpace(ini.Get("hopofreq"))); err == nil && f >= 0 && f <= 5 {
+		return 4 * res / []int{24, 16, 12, 8, 6, 4}[f], false
 	}
-	return res/div + res/192
+	return res / 3, false
 }
 
 // solos pairs E solo / E soloend into spans on note 103 (the end tick included).
@@ -164,7 +310,11 @@ func solos(lines []chartEntry) []Span {
 	return out
 }
 
-func chartFive(lines []chartEntry, threshold int) (*FiveDiff, []Span) {
+// chartFive reads one five-fret difficulty. threshold is the .chart's HOPO distance and midThreshold
+// the one the saved MIDI will have; a note the MIDI rules would play differently (a different
+// distance, or a HOPO after a chord holding its fret, which YARG plays as a strum in a MIDI) is
+// forced to what the .chart plays.
+func chartFive(lines []chartEntry, threshold, midThreshold int) (*FiveDiff, []Span) {
 	fd := &FiveDiff{Force: map[int]Force{}}
 	flip, tap := map[int]bool{}, map[int]bool{}
 	var phrases []Span
@@ -205,20 +355,21 @@ func chartFive(lines []chartEntry, threshold int) (*FiveDiff, []Span) {
 		return out
 	}
 	for i, t := range ticks {
+		natural, midHopo := false, false
+		if i > 0 {
+			cur, prev := lanesAt(t), lanesAt(ticks[i-1])
+			shape := len(cur) == 1 && (len(prev) > 1 || prev[0] != cur[0])
+			natural = shape && t-ticks[i-1] <= threshold
+			midHopo = shape && t-ticks[i-1] <= midThreshold && !(len(prev) > 1 && slices.Contains(prev, cur[0]))
+		}
+		hopo := natural != flip[t] // what the .chart plays
 		switch {
 		case tap[t]:
 			fd.Force[t] = ForceTap
-		case flip[t]:
-			natural := false
-			if i > 0 {
-				cur, prev := lanesAt(t), lanesAt(ticks[i-1])
-				natural = len(cur) == 1 && (len(prev) > 1 || prev[0] != cur[0]) && t-ticks[i-1] <= threshold
-			}
-			if natural {
-				fd.Force[t] = ForceStrum
-			} else {
-				fd.Force[t] = ForceHopo
-			}
+		case hopo && (flip[t] || !midHopo):
+			fd.Force[t] = ForceHopo
+		case !hopo && (flip[t] || midHopo):
+			fd.Force[t] = ForceStrum
 		}
 	}
 	return fd, append(phrases, solos(lines)...)
@@ -310,6 +461,19 @@ func chartDrumsTrack(sections map[string][]chartEntry, ini *Ini) *DrumTrack {
 	if tr == nil {
 		return nil
 	}
+	// MIDI has one tom marker for all difficulties, so where they disagree the hardest one decides.
+	toms := map[[2]int]bool{}
+	for d := 3; d >= 0; d-- {
+		for i := range tr.Diffs[d] {
+			h := &tr.Diffs[d][i]
+			k := [2]int{h.Tick, h.Pad}
+			if tom, ok := toms[k]; ok {
+				h.Tom = tom
+			} else {
+				toms[k] = h.Tom
+			}
+		}
+	}
 	// Rolls: Expert's, at velocity 45 when Hard has the same one too.
 	for _, l := range lanes[Expert] {
 		for _, h := range lanes[Hard] {
@@ -321,8 +485,9 @@ func chartDrumsTrack(sections map[string][]chartEntry, ini *Ini) *DrumTrack {
 	}
 	sort.SliceStable(phrases, func(i, j int) bool { return phrases[i].Start < phrases[j].Start })
 	tr.Spans = phrases
-	if pro && !ini.Has("pro_drums") {
-		ini.Set("pro_drums", "True")
+	// A MIDI without pro_drums is pro drums in YARG (cymbals unless marked tom); a .chart isn't.
+	if !ini.Has("pro_drums") {
+		ini.Set("pro_drums", map[bool]string{true: "True", false: "False"}[pro])
 	}
 	return tr
 }

@@ -228,6 +228,19 @@ func TestRoundTripLocalCharts(t *testing.T) {
 
 // compareCharts checks YARG would play two charts the same. lengths: compare five-fret sustains.
 // Cymbal flags are ignored on plain four-lane drums, which have none.
+// sharedPhrases handles a .chart whose easier difficulties have their own star power or fills.
+// MIDI has one set for every difficulty, so those can't survive the conversion: clear removes the
+// flags so the rest of the notes are still compared. It always returns true. A MIDI round trip
+// (lengths) and Expert are left alone.
+func sharedPhrases(t *testing.T, name, d string, lengths bool, clear func()) bool {
+	t.Helper()
+	if !lengths && d != "expert" {
+		t.Logf("%s: %s star power or fills not compared, MIDI has one set for all difficulties", name, d)
+		clear()
+	}
+	return true
+}
+
 func compareCharts(t *testing.T, name string, a, b *chartfile.Chart, lengths bool) {
 	t.Helper()
 	if !reflect.DeepEqual(a.PartsMap(), b.PartsMap()) {
@@ -252,7 +265,14 @@ func compareCharts(t *testing.T, name string, a, b *chartfile.Chart, lengths boo
 						}
 					}
 				}
-				if !reflect.DeepEqual(x, y) {
+				if !reflect.DeepEqual(x, y) && sharedPhrases(t, name, d, lengths, func() {
+					for _, n := range append(append([]*chartfile.DrumNote{}, x...), y...) {
+						n.Star, n.StarStart, n.StarEnd, n.Activator = false, false, false, false
+						for i := range n.Hits { // the tom markers are shared too
+							n.Hits[i].Cymbal = false
+						}
+					}
+				}) && !reflect.DeepEqual(x, y) {
 					t.Errorf("%s: drums %s differ (%d / %d notes)", name, d, len(x), len(y))
 					for i := range min(len(x), len(y)) {
 						if !reflect.DeepEqual(x[i], y[i]) {
@@ -272,7 +292,11 @@ func compareCharts(t *testing.T, name string, a, b *chartfile.Chart, lengths boo
 						n.EndTick, n.End, n.Safe = n.Tick, n.Time, n.Time
 					}
 				}
-				if !reflect.DeepEqual(x, y) {
+				if !reflect.DeepEqual(x, y) && sharedPhrases(t, name, d, lengths, func() {
+					for _, n := range append(append([]*chartfile.Note{}, x...), y...) {
+						n.Star, n.StarStart, n.StarEnd = false, false, false
+					}
+				}) && !reflect.DeepEqual(x, y) {
 					t.Errorf("%s: %s %s differ (%d / %d notes)", name, p.Name, d, len(x), len(y))
 					for i := range min(len(x), len(y)) {
 						if !reflect.DeepEqual(x[i], y[i]) {
@@ -331,8 +355,12 @@ func TestChartConversion(t *testing.T) {
 		for k, v := range f.Metadata {
 			ini.Set(k, v)
 		}
-		a := chartfile.ReadChart(string(text), ini.Map())
-		s := ReadChart(string(text), ini)
+		// Load, as the preview does, so a byte order mark is stripped before the Resolution is read.
+		a, err := chartfile.Load(map[string][]byte{"notes.chart": text}, ini.Map())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := ReadChart(chartfile.DecodeChart(text), ini)
 		b, err := chartfile.ReadMidi(s.MIDI(), ini.Map())
 		if err != nil {
 			t.Fatal(err)

@@ -93,8 +93,10 @@ folders, and how that differs from what the launcher does.
 The launcher's Chart editor tab lets you chart songs without seeing a highway. Every note is
 spoken and played with the mod's own sounds.
 
-- Existing charts lists the charts you downloaded through Chorus or copied into your song folders. YARG's official setlists and other DLC can't be opened. Open one to move through it and listen, or copy it into a
-  project to change it.
+- Existing charts lists the charts you downloaded through Chorus or copied into your song folders,
+  including `.chart` songs and Rock Band songs, packed or extracted. A Rock Band song whose audio is
+  encrypted opens without audio. YARG's official setlists and other DLC can't be opened. Open a song
+  to move through it and listen, or copy it into a project to change it.
 - Projects holds the songs you're charting. Each one is a single `.sng` file in the
   `Chart Projects` folder next to the launcher. Saving copies it into the Chorus song folder
   for YARG, replacing the copy from the last save. If another chart with the same name is

@@ -121,7 +121,7 @@ func openChartHelpInBrowser() {
 // get it into YARG. The editor's own F1 lists its keys.
 const chartHelp = `# Chart editor help
 
-The Chart editor tab has two sub-tabs, Existing charts and Projects. Tab to the sub-tab strip and use Left and Right Arrow to switch. Existing charts lists the charts you downloaded through Chorus or copied into your song folders. YARG's official setlists and other DLC can't be opened. Projects lists the songs you are charting.
+The Chart editor tab has two sub-tabs, Existing charts and Projects. Tab to the sub-tab strip and use Left and Right Arrow to switch. Existing charts lists the charts you downloaded through Chorus or copied into your song folders, and Rock Band songs in them (CON files and extracted songs.dta folders). YARG's official setlists and other DLC can't be opened. Projects lists the songs you are charting.
 
 ## Starting a new song
 
@@ -135,6 +135,10 @@ The Chart editor tab has two sub-tabs, Existing charts and Projects. Tab to the 
 ## Charting a song you already have
 
 On Existing charts, Enter opens a song read only: you can move and listen, not change it or use play mode. Control Enter, or the Edit as project button, copies it into a new project .sng with its audio, stems and album art, and opens that.
+
+Projects are saved as MIDI. A song made as a .chart file is converted and plays the same, with two exceptions. MIDI has one set of star power, solos, drum fills and rolls for all difficulties, and one cymbal or tom marker, so when the difficulties differ, the hardest one is used for all. Six fret parts are left out, because YARG can't play them.
+
+A Rock Band song opens with its audio split into stems (drums, bass, guitar, keys, vocals, and the rest as song), and Edit as project saves them, with the crowd, as WAV stems with a song.ini made from its songs.dta. Most bought Rock Band songs have encrypted audio; those open with no audio, and the editor says so when it opens.
 
 ## Importing a score
 

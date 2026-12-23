@@ -52,6 +52,21 @@ func loadChart(e library.Entry, gameDir string, stage func(string)) (*openChart,
 	if c.title == "" {
 		c.title = l.Song.Ini.Get("name")
 	}
+	if l.Mogg != nil {
+		c.intro = l.Mogg.NoAudio()
+		if l.Mogg.Ogg != nil {
+			stage("Decoding the song's audio")
+			pcms, names, err := decodeMogg(gameDir, l.Mogg, true)
+			if err != nil {
+				c.intro = "This song's audio could not be read, so it opens without audio."
+			}
+			for _, p := range pcms {
+				c.frames = max(c.frames, p.Frames())
+			}
+			c.stems, c.names = pcms, names
+			l.Mogg.Ogg = nil
+		}
+	}
 	if len(l.Audio) > 0 {
 		stage("Decoding the song's audio")
 		if len(l.Audio) == 1 {
@@ -77,6 +92,28 @@ func loadChart(e library.Entry, gameDir string, stage func(string)) (*openChart,
 	stage("Making the note sounds")
 	c.voice = sound.NewVoice()
 	return c, nil
+}
+
+// decodeMogg splits a Rock Band song's mogg into its stems (the crowd left out when skipCrowd), with a
+// stem file name for each.
+func decodeMogg(gameDir string, m *library.Mogg, skipCrowd bool) ([]*bass.PCM, []string, error) {
+	var mixes []bass.StemMix
+	var names []string
+	for _, st := range m.Stems {
+		if skipCrowd && library.SkipStems[st.Name] {
+			continue
+		}
+		mixes = append(mixes, bass.StemMix{Channels: st.Channels, Left: st.Left, Right: st.Right})
+		names = append(names, st.Name+".wav")
+	}
+	if len(mixes) == 0 {
+		return nil, nil, nil
+	}
+	pcms, err := bass.DecodeMogg(gameDir, m.Ogg, mixes)
+	if err != nil {
+		return nil, nil, err
+	}
+	return pcms, names, nil
 }
 
 // editorView is the focusable surface that gets every key.

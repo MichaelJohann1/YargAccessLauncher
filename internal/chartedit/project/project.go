@@ -402,24 +402,55 @@ func Create(o NewOptions) (string, error) {
 // becomes MIDI), its song.ini entries and every other file in it (audio, stems, art, video). The
 // original is never changed.
 func Import(e library.Entry) (string, error) {
+	file, _, err := ImportWith(e, nil, 0)
+	return file, err
+}
+
+// MoggDecoder splits a Rock Band song's audio into its stems: 16-bit stereo samples at the rate given
+// to ImportWith, and a file name for each.
+type MoggDecoder func(m *library.Mogg) ([][]int16, []string, error)
+
+// ImportWith is Import with a decoder for Rock Band audio. A Rock Band song's project gets its MIDI,
+// a song.ini made from its songs.dta, its stems as WAV files and its album art; note says why it has
+// no audio when it has none (the audio is encrypted, say).
+func ImportWith(e library.Entry, decode MoggDecoder, rate int) (file, note string, err error) {
 	l, err := library.Open(e)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := os.MkdirAll(Root, 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
 	var others []sng.Packed
-	if e.Sng {
+	switch {
+	case l.Mogg != nil:
+		note = l.Mogg.NoAudio()
+		if l.Mogg.Ogg != nil {
+			if decode == nil {
+				return "", "", errors.New("Rock Band audio can't be decoded here.")
+			}
+			stems, names, err := decode(l.Mogg)
+			if err != nil {
+				return "", "", err
+			}
+			for i, st := range stems {
+				others = append(others, sng.Packed{Name: names[i], Data: WAV(st, rate)})
+			}
+			l.Mogg.Ogg = nil
+		}
+		if l.Art != nil {
+			others = append(others, sng.Packed{Name: "album.png", Data: l.Art})
+		}
+	case e.Sng:
 		pkg, err := sng.Open(e.Path)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		others = pkg.ReadAll()
-	} else {
+	default:
 		ents, err := os.ReadDir(e.Path)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		for _, f := range ents {
 			if f.IsDir() || len(f.Name()) > 255 {
@@ -427,18 +458,18 @@ func Import(e library.Entry) (string, error) {
 			}
 			b, err := os.ReadFile(filepath.Join(e.Path, f.Name()))
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
 			others = append(others, sng.Packed{Name: strings.ToLower(f.Name()), Data: b})
 		}
 	}
-	file := freeFile(FileName(l.Song.Ini.Get("artist"), firstNonEmpty(l.Song.Ini.Get("name"), e.Name)))
+	file = freeFile(FileName(l.Song.Ini.Get("artist"), firstNonEmpty(l.Song.Ini.Get("name"), e.Name)))
 	if err := write(file, l.Song, others); err != nil {
-		return "", err
+		return "", "", err
 	}
 	now := time.Now()
 	WriteState(file, State{Grid: 5, Diff: song.Expert, Created: now, Edited: now})
-	return file, nil
+	return file, note, nil
 }
 
 func firstNonEmpty(a ...string) string {

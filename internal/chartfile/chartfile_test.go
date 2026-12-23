@@ -224,3 +224,51 @@ func TestReadMidiDamaged(t *testing.T) {
 		t.Fatal("want an error for a cut-off file")
 	}
 }
+
+// trackAt makes a track body from {tick, status, note, velocity} events in tick order.
+func trackAt(name string, evs ...[4]int) []byte {
+	out := meta(0x03, name)
+	last := 0
+	for _, e := range evs {
+		d := e[0] - last
+		last = e[0]
+		var vlq []byte
+		vlq = append(vlq, byte(d&0x7F))
+		for d >>= 7; d > 0; d >>= 7 {
+			vlq = append([]byte{byte(d&0x7F | 0x80)}, vlq...)
+		}
+		out = append(out, vlq...)
+		out = append(out, byte(e[1]), byte(e[2]), byte(e[3]))
+	}
+	return out
+}
+
+// TestReadMidiForceOrder checks force markers as YARG applies them: in
+// note-off order with the last one winning, and a zero-length marker
+// covering its start tick.
+func TestReadMidiForceOrder(t *testing.T) {
+	tempoTrack := meta(0x51, "\x07\xA1\x20")
+	gtr := trackAt("PART GUITAR",
+		[4]int{0, 0x90, 102, 100},    // strum marker from 0 to 1920
+		[4]int{960, 0x90, 101, 100},  // HOPO marker from 960 to 1200, ends first
+		[4]int{960, 0x90, 97, 100},   // red at 960, under both
+		[4]int{1000, 0x80, 97, 0},    //
+		[4]int{1200, 0x80, 101, 0},   //
+		[4]int{1920, 0x80, 102, 0},   //
+		[4]int{2880, 0x90, 101, 100}, // zero-length HOPO marker at 2880
+		[4]int{2880, 0x80, 101, 0},   //
+		[4]int{2880, 0x90, 96, 100},  // green at 2880, far from the red
+		[4]int{2920, 0x80, 96, 0},    //
+	)
+	ch, err := Load(map[string][]byte{"notes.mid": buildMidi(480, tempoTrack, gtr)}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := ch.Notes("guitar", "expert")
+	if len(notes) != 2 {
+		t.Fatalf("%d notes", len(notes))
+	}
+	if notes[0].Kind != STRUM || notes[1].Kind != HOPO {
+		t.Fatalf("kinds %s %s, want strum hopo", notes[0].Kind, notes[1].Kind)
+	}
+}

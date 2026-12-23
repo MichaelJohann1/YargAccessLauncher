@@ -217,11 +217,7 @@ func (p *ChartsPage) openFolder() {
 		speech.Speak("Select a chart first.", true)
 		return
 	}
-	dir := e.Path
-	if e.Sng {
-		dir = filepath.Dir(dir)
-	}
-	p.w.OpenFolder(dir)
+	p.w.OpenFolder(e.Folder())
 }
 
 func (p *ChartsPage) openSelected() {

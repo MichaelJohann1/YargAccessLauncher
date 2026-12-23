@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -41,6 +42,47 @@ func pySplitLines(s string) []string {
 		out = append(out, s[start:])
 	}
 	return out
+}
+
+// DecodeChart is a notes.chart's text. YARG reads UTF-16 and UTF-32 files by their byte order
+// mark, else UTF-8.
+func DecodeChart(b []byte) string {
+	unit := func(i, size int, big bool) uint32 {
+		var v uint32
+		for k := 0; k < size; k++ {
+			if big {
+				v = v<<8 | uint32(b[i+k])
+			} else {
+				v |= uint32(b[i+k]) << (8 * k)
+			}
+		}
+		return v
+	}
+	size, big := 0, false
+	switch {
+	case len(b) >= 4 && b[0] == 0xFF && b[1] == 0xFE && b[2] == 0 && b[3] == 0:
+		size = 4
+	case len(b) >= 4 && b[0] == 0 && b[1] == 0 && b[2] == 0xFE && b[3] == 0xFF:
+		size, big = 4, true
+	case len(b) >= 2 && b[0] == 0xFF && b[1] == 0xFE:
+		size = 2
+	case len(b) >= 2 && b[0] == 0xFE && b[1] == 0xFF:
+		size, big = 2, true
+	default:
+		return decodeUTF8Sig(b)
+	}
+	var sb strings.Builder
+	for i := size; i+size <= len(b); i += size {
+		r := rune(unit(i, size, big))
+		if size == 2 && utf16.IsSurrogate(r) && i+2*size <= len(b) {
+			if d := utf16.DecodeRune(r, rune(unit(i+size, size, big))); d != utf8.RuneError {
+				r = d
+				i += size
+			}
+		}
+		sb.WriteRune(r)
+	}
+	return sb.String()
 }
 
 // decodeUTF8Sig is Python's bytes.decode("utf-8-sig", "replace").

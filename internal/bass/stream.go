@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -262,4 +263,84 @@ func PlayNow(gameDir string, samples []float32, volume float64) {
 	setVolume(h, volume)
 	call("BASS_StreamPutData", uintptr(h), uintptr(unsafe.Pointer(&samples[0])), uintptr(len(samples)*4)|streamProcEnd)
 	call("BASS_ChannelPlay", uintptr(h), 0)
+}
+
+// StemMix is one stem made from a multichannel file: its channels, each with a left and right gain.
+type StemMix struct {
+	Channels    []int
+	Left, Right []float64
+}
+
+// DecodeMogg decodes a multichannel Ogg Vorbis file (a Rock Band mogg's audio) into one stereo PCM at
+// Rate per stem, each the mix of its channels with their gains.
+func DecodeMogg(gameDir string, ogg []byte, stems []StemMix) ([]*PCM, error) {
+	if err := loadExtras(gameDir); err != nil {
+		return nil, err
+	}
+	if len(ogg) == 0 {
+		return nil, errors.New("The song has no audio.")
+	}
+	h := uint32(call("BASS_StreamCreateFile", 1, uintptr(unsafe.Pointer(&ogg[0])), 0, uintptr(len(ogg)),
+		bassStreamDecode|bassSampleFloat))
+	if h == 0 {
+		return nil, fmt.Errorf("The song's audio could not be read (BASS error %d).", errorCode())
+	}
+	defer call("BASS_StreamFree", uintptr(h))
+	var info channelInfo
+	if call("BASS_ChannelGetInfo", uintptr(h), uintptr(unsafe.Pointer(&info))) == 0 || info.chans == 0 || info.freq == 0 {
+		return nil, errors.New("The song's audio could not be read.")
+	}
+	chans := int(info.chans)
+	out := make([]*PCM, len(stems))
+	for i := range out {
+		out[i] = &PCM{}
+	}
+	clamp := func(v float64) int16 { return int16(math.Max(-32768, math.Min(32767, v*32767))) }
+	buf := make([]float32, chans*4096)
+	for {
+		n := int32(call("BASS_ChannelGetData", uintptr(h), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)*4)|bassDataFloat))
+		if n <= 0 {
+			break
+		}
+		frames := int(n) / 4 / chans
+		for i, st := range stems {
+			p := out[i]
+			for f := 0; f < frames; f++ {
+				row := buf[f*chans : f*chans+chans]
+				var l, r float64
+				for k, ch := range st.Channels {
+					if ch < chans {
+						l += float64(row[ch]) * st.Left[k]
+						r += float64(row[ch]) * st.Right[k]
+					}
+				}
+				p.Samples = append(p.Samples, clamp(l), clamp(r))
+			}
+		}
+	}
+	runtime.KeepAlive(ogg)
+	if int(info.freq) != Rate {
+		for _, p := range out {
+			p.Samples = resample(p.Samples, int(info.freq), Rate)
+		}
+	}
+	return out, nil
+}
+
+// resample changes interleaved stereo samples from one rate to another (linear).
+func resample(in []int16, from, to int) []int16 {
+	frames := len(in) / 2
+	n := int(int64(frames) * int64(to) / int64(from))
+	out := make([]int16, 0, n*2)
+	for i := 0; i < n; i++ {
+		pos := float64(i) * float64(from) / float64(to)
+		a := int(pos)
+		t := pos - float64(a)
+		b := min(a+1, frames-1)
+		for c := 0; c < 2; c++ {
+			v := float64(in[a*2+c])*(1-t) + float64(in[b*2+c])*t
+			out = append(out, int16(v))
+		}
+	}
+	return out
 }

@@ -422,12 +422,14 @@ func hopoThreshold(resolution int, ini map[string]string, isMidi bool) int {
 		}
 		return freq
 	}
-	e := strings.ToLower(pyStrip(ini["eighthnote_hopo"]))
-	div := 3
-	if e == "1" || e == "true" {
-		div = 2
+	t := floorDiv(resolution, 3)
+	if e, ok := ini["eighthnote_hopo"]; ok {
+		if e = strings.ToLower(pyStrip(e)); e == "1" || e == "true" {
+			t = floorDiv(resolution, 2)
+		}
+	} else if f, ok := pyInt(ini["hopofreq"], true); ok && f >= 0 && f <= 5 {
+		t = floorDiv(4*resolution, []int{24, 16, 12, 8, 6, 4}[f])
 	}
-	t := floorDiv(resolution, div)
 	if isMidi {
 		return t + 1
 	}
@@ -440,8 +442,9 @@ func isTrue(text string) bool {
 }
 
 // classify sets strum, HOPO or tap for each note. forced: tick -> "flip" (.chart N 5), "hopo" or
-// "strum" (.mid), "tap".
-func classify(groups []*Note, threshold int, forced map[int]string) {
+// "strum" (.mid), "tap". With cancel (a .mid), a natural HOPO single note after a chord holding
+// its fret is a strum, unless a HOPO marker forces it, as YARG's chord HOPO cancellation.
+func classify(groups []*Note, threshold int, forced map[int]string, cancel bool) {
 	var prev *Note
 	for _, n := range groups {
 		f := forced[n.Tick]
@@ -462,7 +465,7 @@ func classify(groups []*Note, threshold int, forced map[int]string) {
 		case f == "strum":
 			n.Kind = STRUM
 		default:
-			if natural {
+			if natural && !(cancel && len(prev.Frets) > 1 && containsInt(prev.Frets, n.Frets[0])) {
 				n.Kind = HOPO
 			} else {
 				n.Kind = STRUM
@@ -817,7 +820,7 @@ func chartTrack(lines []string, threshold int) []*Note {
 	for _, n := range groups {
 		sort.Ints(n.Frets)
 	}
-	classify(groups, threshold, forced)
+	classify(groups, threshold, forced, false)
 	markNotes(groups, phrases)
 	return groups
 }
@@ -828,7 +831,7 @@ func Load(files map[string][]byte, ini map[string]string) (*Chart, error) {
 		return ReadMidi(data, ini)
 	}
 	if data, ok := files["notes.chart"]; ok {
-		return ReadChart(decodeUTF8Sig(data), ini), nil
+		return ReadChart(DecodeChart(data), ini), nil
 	}
 	return nil, &ChartError{"The song has no notes.chart or notes.mid."}
 }
