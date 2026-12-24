@@ -1,5 +1,9 @@
 # Changelog
 
+12/24/2026 (0.1.15):
+
+- Fixed: the Discord link in the read me and the contributing guide had expired. Both now have a new link that works.
+
 12/23/2026 (0.1.14):
 
 - New: the Chart editor lists Rock Band songs, both packed CON files and extracted folders with a songs.dta. Opening one splits its audio into stems (drums, bass, guitar, keys, vocals and the rest of the song), and Edit as project saves them with a song.ini made from the song's details. Songs with encrypted audio open without audio, and the editor says so.

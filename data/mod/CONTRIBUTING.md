@@ -26,7 +26,7 @@ still be turned down, or changed before it is merged.
 In the pull request, say what the change does, why, and how you tested it. Say which screen reader
 you used and what you heard: most of this project is about what gets spoken and played, and a
 change that builds cleanly can still sound wrong. If you aren't sure an idea fits, ask in the
-yarg-support channel on [the Discord server](https://discord.gg/V8tvAN84Mr) before you
+yarg-support channel on [the Discord server](https://discord.gg/p3PZwVSJVu) before you
 start.
 
 ## What you need
